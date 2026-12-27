@@ -88,7 +88,7 @@
     display: grid; place-items: center; width: 74px; height: 84px; border-radius: 12px; overflow: hidden;
     background: var(--raise); font-size: 34px; margin-bottom: 5px; box-shadow: 0 0 0 0 #fff; transition: box-shadow .12s;
   }
-  .card canvas { width: 100%; height: 100%; display: block; }
+  .card .thumb { background-image: url(thumbs.jpg); background-size: auto 100%; }   /* images fixes : aucun filtre ne tourne tant qu'on ne l'a pas choisi */
   .card[aria-pressed=true] { color: var(--text); font-weight: 600; }
   .card[aria-pressed=true] .pic { box-shadow: 0 0 0 3px #fff; }
   .slider { display: flex; align-items: center; gap: 12px; padding: 2px 3px 10px; color: var(--dim); }
@@ -273,8 +273,8 @@ function save() {
 }
 
 const video = $('video');
-const view = $('view'), vctx = view.getContext('2d');   // ce qu'on voit
-const out = $('out'), octx = out.getContext('2d');      // enregistrement en « sens normal »
+const view = $('view'), vctx = view.getContext('2d', { alpha: false });   // ce qu'on voit
+const out = $('out'), octx = out.getContext('2d', { alpha: false });      // enregistrement en « sens normal »
 
 let W = 720, H = 1280;
 let mirrored = true;          // caméra avant : l'écran se comporte comme un miroir
@@ -507,9 +507,12 @@ function blurInto(source, spread, rounds) {
   }
 }
 let base = null;   // image recadrée, fond remplacé, avant le style
+const cameraLive = () => !switching && video.readyState >= 2 && video.videoWidth > 0;
 function prepareBase() {
-  upload(T.video, video);
-  pass(program('crop', FRAG.crop), T.src, [T.video], cover(video.videoWidth, video.videoHeight));
+  if (cameraLive()) {                 // sinon (changement de caméra) on garde la dernière image
+    upload(T.video, video);
+    pass(program('crop', FRAG.crop), T.src, [T.video], cover(video.videoWidth, video.videoHeight));
+  }
   base = T.src;
   const bg = bgById[S.bg];
   if (!comparing && bg && bg.code && maskReady && (bg.id !== 'image' || bgImage)) {
@@ -535,12 +538,12 @@ const aiCanvas = newCanvas(), aiCtx = aiCanvas.getContext('2d');
 const AI = {
   face: {
     url: MODELS + 'face_mesh/', file: 'face_mesh.js', cls: 'FaceMesh', label: 'le suivi du visage',
-    options: { maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 },
+    side: 320, every: 50, options: { maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 },
     wanted: () => S.mask !== 'none', onResults: onFace
   },
   body: {
     url: MODELS + 'selfie_segmentation/', file: 'selfie_segmentation.js', cls: 'SelfieSegmentation', label: 'la détection du fond',
-    options: { modelSelection: 0 },
+    side: 256, every: 66, options: { modelSelection: 0 },
     wanted: () => S.bg !== 'none', onResults: onBody
   }
 };
@@ -580,15 +583,16 @@ async function runAI(now) {
   try {
     if (ai.state !== 'ready') await loadModel(ai);
     if (ai.state === 'ready') {
-      const k = 384 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
+      const k = ai.side / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
       if (aiCanvas.width !== w || aiCanvas.height !== h) { aiCanvas.width = w; aiCanvas.height = h; }
       const { crop, off } = cover(video.videoWidth, video.videoHeight);
       aiCtx.drawImage(video, off[0] * video.videoWidth, off[1] * video.videoHeight, crop[0] * video.videoWidth, crop[1] * video.videoHeight, 0, 0, w, h);
       const t0 = performance.now();
       await ai.model.send({ image: aiCanvas });
       ai.fails = 0;
-      // Machine lente : on espace les analyses pour laisser respirer l'image.
-      aiRest = performance.now() + Math.min(120, Math.max(0, (performance.now() - t0) - 12));
+      // Au plus une analyse toutes les 50 à 66 ms, et toujours autant de repos que de calcul.
+      const cost = performance.now() - t0;
+      aiRest = performance.now() + Math.max(ai.every - cost, Math.min(cost, 120));
     }
   } catch (e) {
     console.error(e);
@@ -884,7 +888,6 @@ const amountOf = (id) => (S.amounts[id] ?? 100) / 100;
 function renderAll() {
   if (!gl) return false;
   prepareBase();
-  drawThumb();
   const st = comparing ? styleById.normal : styleById[S.style];
   drawStyle(st, amountOf(st.id));
   compose(vctx, mirrored);
@@ -900,7 +903,7 @@ if (hasVFC) video.requestVideoFrameCallback(onVideoFrame);
 const perf = { n: 0, since: 0, fps: 0, calmUntil: 0 };
 function loop(now) {
   requestAnimationFrame(loop);
-  if ($('review').open || video.readyState < 2 || !video.videoWidth) return;
+  if ($('review').open || !(cameraLive() || (switching && recording))) return;
   // Inutile de redessiner plus vite que la caméra (écrans 60 ou 120 Hz).
   const gap = now - lastRender;
   if (hasVFC ? !(newFrame && gap > 12) && gap < 40 : gap < 30) return;
@@ -908,12 +911,13 @@ function loop(now) {
   const dt = clamp((now - lastTick) / 1000, 0, .1); lastTick = now;
   stepParticles(dt);
   try { renderAll(); } catch (e) { if (!loop.warned) { loop.warned = true; console.error(e); toast('Un effet a échoué : ' + e.message, 5000); } }
+  if (switching) return;
   runAI(now);
   watchSpeed(now);
 }
 /* Mesure la fluidité ; si la machine peine, baisse la définition (jamais en filmant) */
 let quality = 0;
-const QUALITY = [1080, 720, 540];
+const QUALITY = [720, 540];     // en direct et en vidéo ; les photos, elles, restent en 1080
 let cameraMax = Infinity;     // plus petit côté que la caméra sait fournir
 const wantedSide = () => Math.min(cameraMax, S.size === 'auto' ? QUALITY[quality] : Number(S.size));
 function watchSpeed(now) {
@@ -925,7 +929,7 @@ function watchSpeed(now) {
   if (!$('info').closest('.page').hidden) showInfo();
   const loading = AI.face.state === 'loading' || AI.body.state === 'loading';
   if (loading || recording || countdown) { perf.calmUntil = now + 3000; return; }
-  if (now > perf.calmUntil && S.size === 'auto' && perf.fps < 21 && quality < QUALITY.length - 1) { quality++; perf.calmUntil = now + 5000; applyFormat(); }
+  if (now > perf.calmUntil && S.size === 'auto' && perf.fps < 25 && quality < QUALITY.length - 1) { quality++; perf.calmUntil = now + 5000; applyFormat(); }
 }
 function showInfo() {
   $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde. Caméra : ${video.videoWidth} × ${video.videoHeight}.`;
@@ -961,6 +965,11 @@ new ResizeObserver(layout).observe($('area'));
 /* =====================================================================
    9. CAMÉRA
    ===================================================================== */
+let switching = false;
+function cameraWish() {
+  const side = S.size === 'auto' ? 1080 : Number(S.size);
+  return { width: { ideal: side * 16 / 9 }, height: { ideal: side }, frameRate: { ideal: 30 }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: facing }) };
+}
 let stream = null, cameraRun = 0, facing = 'user', deviceId = null, cameras = [];
 async function startCamera() {
   const run = ++cameraRun;
@@ -969,8 +978,7 @@ async function startCamera() {
   toast('Démarrage de la caméra…', 0);
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error(), { name: 'Insecure' });
-    const side = S.size === 'auto' ? 1080 : Number(S.size);
-    const want = { width: { ideal: side * 16 / 9 }, height: { ideal: side }, frameRate: { ideal: 30 }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: facing }) };
+    const want = cameraWish();
     let s, noMic = false;
     try { s = await navigator.mediaDevices.getUserMedia({ video: want, audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) {                       // micro refusé ou absent : on garde au moins l'image
@@ -978,11 +986,7 @@ async function startCamera() {
     }
     if (run !== cameraRun) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s;
-    const track = s.getVideoTracks()[0];
-    mirrored = (track.getSettings().facingMode || facing) !== 'environment';
-    track.addEventListener('ended', () => { if (stream === s) { stopRecording(); if (!document.hidden) showError('La caméra a été coupée.'); } });
-    const cap = track.getCapabilities ? track.getCapabilities() : {};
-    cameraMax = cap.width && cap.height ? Math.min(cap.width.max, cap.height.max) || Infinity : Infinity;
+    adoptTrack(s.getVideoTracks()[0]);
     applyMic(); lockChips();
     face = null; maskReady = false; cameraShape = '';
     video.srcObject = s;
@@ -1000,17 +1004,56 @@ async function startCamera() {
     }[e.name] || `La caméra n'a pas démarré (${e.message || e.name}).`);
   }
 }
+function adoptTrack(track) {
+  mirrored = (track.getSettings().facingMode || facing) !== 'environment';
+  track.addEventListener('ended', () => { if (stream && stream.getVideoTracks()[0] === track) { stopRecording(); if (!document.hidden) showError('La caméra a été coupée.'); } });
+  const cap = track.getCapabilities ? track.getCapabilities() : {};
+  cameraMax = cap.width && cap.height ? Math.min(cap.width.max, cap.height.max) || Infinity : Infinity;
+}
+/* Avant / arrière, y compris en filmant : seule l'image change de source.
+   Le micro et l'enregistrement continuent, la dernière image reste affichée pendant la bascule. */
+async function switchCamera(undo) {
+  if (switching || !stream) return;
+  const run = ++cameraRun, sound = stream.getAudioTracks();
+  switching = true; lockChips();
+  const open = async () => {
+    const s = await navigator.mediaDevices.getUserMedia({ video: cameraWish() });
+    if (run !== cameraRun) { s.getTracks().forEach((t) => t.stop()); return; }
+    const track = s.getVideoTracks()[0];
+    stream = new MediaStream([track, ...sound]);
+    const before = mirrored;
+    adoptTrack(track);
+    const next = mirrored;
+    mirrored = before;                 // l'image figée ne doit pas se retourner
+    face = null; maskReady = false; cameraShape = '';
+    video.srcObject = new MediaStream([track]);
+    try { await video.play(); } finally { mirrored = next; }
+  };
+  try {
+    stream.getVideoTracks().forEach((t) => t.stop());      // l'iPhone n'ouvre qu'une caméra à la fois
+    try { await open(); }
+    catch (e) { console.error(e); if (run !== cameraRun) return; undo(); await open(); toast("L'autre caméra n'a pas démarré."); }
+  } catch (e) {
+    console.error(e);
+    if (run === cameraRun) { stopRecording(); showError("La caméra n'a pas redémarré. Touche Réessayer."); }
+  } finally {
+    switching = false; lockChips(); followCamera();
+  }
+}
 function showError(msg) { toast(''); $('errorText').textContent = msg; $('error').hidden = false; }
 function applyMic() { if (stream) stream.getAudioTracks().forEach((t) => { t.enabled = S.mic === '1'; }); }
 $('retry').addEventListener('click', startCamera);
 $('flipBtn').addEventListener('click', async () => {
+  if (switching) return;
+  if (!stream) return startCamera();
   if (cameras.length < 2) return toast('Une seule caméra détectée sur cet appareil.');
-  if (matchMedia('(pointer: coarse)').matches) { facing = facing === 'user' ? 'environment' : 'user'; deviceId = null; }
+  const before = [facing, deviceId];
+  if (matchMedia('(pointer: coarse)').matches) { facing = mirrored ? 'environment' : 'user'; deviceId = null; }
   else {
     const cur = stream && stream.getVideoTracks()[0].getSettings().deviceId;
     deviceId = cameras[(cameras.findIndex((d) => d.deviceId === cur) + 1) % cameras.length].deviceId;
   }
-  await startCamera();
+  await switchCamera(() => { [facing, deviceId] = before; });
 });
 
 /* =====================================================================
@@ -1022,10 +1065,14 @@ const savedFlip = () => mirrored && S.mirror === '1';
 function takePhoto() {
   if (recording || countdown) return;
   if (!gl || !stream || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
+  // En taille « Auto », la photo est calculée en 1080 même si l'image en direct est plus légère.
+  const live = [W, H], k = S.size === 'auto' ? Math.max(1, Math.min(1080, cameraMax) / Math.min(W, H)) : 1;
+  if (k > 1) { W = Math.round(W * k / 4) * 4; H = Math.round(H * k / 4) * 4; sizeTargets(); }
   const c = newCanvas(W, H);
   prepareBase();
   drawStyle(styleById[S.style], amountOf(S.style));
   compose(c.getContext('2d'), savedFlip());
+  if (k > 1) { [W, H] = live; sizeTargets(); }
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
   c.toBlob((blob) => {
     if (!blob) return toast("La photo n'a pas pu être créée.");
@@ -1045,7 +1092,7 @@ function pickMime() {
 function beginRecording() {
   if (!stream) return;
   if (!window.MediaRecorder || !view.captureStream) return toast("Ce navigateur ne sait pas enregistrer de vidéo. Mets-le à jour.", 5000);
-  const canvas = savedFlip() === mirrored ? view : out;
+  const canvas = S.mirror === '1' ? view : out;   // reste juste même si on change de caméra en route
   recording = { canvas };
   if (canvas === out) renderAll();
   try {
@@ -1089,10 +1136,10 @@ function endRecordingUI() {
   lockChips();
   followCamera();
 }
-/* Changer de caméra, de format ou de sens casserait la vidéo en cours */
+/* Changer de format ou de sens casserait la vidéo en cours */
 function lockChips() {
   const on = !!recording;
-  $('flipBtn').disabled = $('snapBtn').disabled = on;
+  $('flipBtn').disabled = switching; $('snapBtn').disabled = on || switching;
   document.querySelectorAll('[data-opt=format] .chip, [data-opt=mirror] .chip').forEach((b) => { b.disabled = on; });
   document.querySelectorAll('[data-opt=size] .chip').forEach((b) => {
     const tooBig = Number(b.dataset.v) > cameraMax;
@@ -1103,7 +1150,7 @@ function lockChips() {
 function toggleRecording() {
   if (recording) return stopRecording();
   if (countdown) { clearTimeout(countdown); countdown = 0; $('count').hidden = true; return; }   // annuler
-  if (!stream || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
+  if (!stream || switching || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
   let n = Number(S.delay);
   if (!n) return beginRecording();
   $('count').hidden = false;
@@ -1184,7 +1231,7 @@ function buildGrid(el, items, key, onPick) {
     const pic = document.createElement('span');
     pic.className = 'pic';
     if (it.icon) pic.textContent = it.icon;
-    else { it.thumb = newCanvas(148, 184); pic.append(it.thumb); }
+    else { pic.classList.add('thumb'); pic.style.backgroundPosition = `${items.indexOf(it) / (items.length - 1) * 100}% 0`; }
     b.append(pic, it.name);
     b.addEventListener('click', () => { onPick && onPick(it) === false || pick(key, it.id); });
     el.append(b);
@@ -1252,22 +1299,6 @@ function openTab(name) {
   if (name === 'settings') showInfo();
 }
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) openTab(t.dataset.tab); });
-
-/* Vignettes des styles : un aperçu en direct, rafraîchi à tour de rôle */
-let thumbTurn = 0, thumbLast = 0;
-function drawThumb() {
-  const now = performance.now();
-  if (recording || comparing || !S.panel || now - thumbLast < (thumbTurn < STYLES.length ? 30 : 130) || $('styleGrid').parentNode.hidden) return;
-  thumbLast = now;
-  const st = STYLES[thumbTurn++ % STYLES.length], c = st.thumb.getContext('2d');
-  const tw = 148, th = 184, k = Math.max(tw / W, th / H), w = Math.ceil(W * k), h = Math.ceil(H * k);
-  drawStyle(st, 1, w, h);
-  c.setTransform(mirrored ? -1 : 1, 0, 0, 1, mirrored ? tw : 0, 0);
-  if (st.kaleido) {
-    const t = newCanvas(tw, th); t.getContext('2d').drawImage(glCanvas, 0, H - h + (h - th) / 2, tw, th, 0, 0, tw, th);
-    kaleido(c, t, st.kaleido, tw, th);
-  } else c.drawImage(glCanvas, (w - tw) / 2, H - h + (h - th) / 2, tw, th, 0, 0, tw, th);
-}
 
 /* Volet des effets et compte à rebours */
 function setPanel(open) {
