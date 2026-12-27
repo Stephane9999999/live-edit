@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Edit</title>
+<meta name="description" content="Filtres vidéo en direct pour iPhone : tout reste dans le téléphone.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Live Edit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    --bg: #0e0d10; --panel: #18171b; --raise: #26242b; --line: #35323c;
+    --text: #f5f3f7; --dim: #a7a2b0; --rec: #ff3040;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  html { background: #000; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    height: 100vh; height: 100dvh; overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    position: fixed; inset: 0; width: 100%;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---- Image ---- */
+  .stage-area { position: relative; min-height: 0; margin: calc(10px + env(safe-area-inset-top)) 10px 0; display: grid; place-items: center; }
+  .stage { position: relative; background: #000; border-radius: 18px; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #view { touch-action: none; }
+  #video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  .badge {
+    position: absolute; top: 12px; left: 12px; background: var(--rec);
+    padding: 4px 11px; border-radius: 20px; font-weight: 600; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .badge i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .count {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    font-size: 110px; font-weight: 800; text-shadow: 0 4px 24px rgba(0,0,0,.7); background: rgba(0,0,0,.25);
+  }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.on { animation: flash .35s ease-out; }
+  @keyframes flash { from { opacity: .9; } }
+  .compare {
+    position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.55);
+    padding: 6px 12px; border-radius: 20px; font-size: 13px; touch-action: none; -webkit-touch-callout: none;
+  }
+  .toast {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - 24px); text-align: center;
+    background: rgba(0,0,0,.78); padding: 8px 14px; border-radius: 14px; font-size: 13px; pointer-events: none;
+  }
+  .error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #131216; }
+  .error p { margin: 0; max-width: 34ch; }
+
+  /* ---- Boutons principaux ---- */
+  .bar { display: flex; align-items: center; justify-content: center; gap: 26px; padding: 10px; }
+  .round { width: 48px; height: 48px; border-radius: 50%; background: var(--raise); display: grid; place-items: center; }
+  .round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .round:disabled, .chip:disabled { opacity: .35; cursor: default; }
+  .rec { width: 70px; height: 70px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; }
+  .rec::before { content: ""; width: 54px; height: 54px; border-radius: 27px; background: var(--rec); transition: all .18s; }
+  .rec.on::before { width: 26px; height: 26px; border-radius: 6px; }
+
+  /* ---- Panneau ---- */
+  .panel { background: var(--panel); border-radius: 20px 20px 0 0; min-width: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; padding: 10px 12px 0; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; padding: 8px 9px; color: var(--dim); font-weight: 600; border-radius: 10px; }
+  .tab[aria-selected=true] { color: var(--text); background: var(--raise); }
+  .page { height: 176px; overflow-y: auto; padding: 12px; }
+  .grid { display: flex; gap: 10px; overflow-x: auto; padding: 3px; }
+  .card { flex: 0 0 auto; width: 74px; padding: 0; text-align: center; color: var(--dim); font-size: 12px; line-height: 1.25; }
+  .card .pic {
+    display: grid; place-items: center; width: 74px; height: 84px; border-radius: 12px; overflow: hidden;
+    background: var(--raise); font-size: 34px; margin-bottom: 5px; box-shadow: 0 0 0 0 #fff; transition: box-shadow .12s;
+  }
+  .card canvas { width: 100%; height: 100%; display: block; }
+  .card[aria-pressed=true] { color: var(--text); font-weight: 600; }
+  .card[aria-pressed=true] .pic { box-shadow: 0 0 0 3px #fff; }
+  .slider { display: flex; align-items: center; gap: 12px; padding: 2px 3px 10px; color: var(--dim); }
+  input[type=range] { flex: 1; min-width: 0; accent-color: var(--rec); height: 24px; }
+  .slider output { width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 3px; }
+  .set > span { flex: 1 1 130px; color: var(--dim); }
+  .set[data-opt=size] > span, .set[data-opt=format] > span { flex-basis: 100%; }
+  .chip { padding: 7px 13px; border-radius: 18px; background: var(--raise); box-shadow: inset 0 0 0 2px transparent; }
+  .chip[aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
+  .field { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; font-size: 16px; -webkit-user-select: text; user-select: text; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--panel); box-shadow: 0 0 0 2px var(--line); }
+  .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff; }
+  .note { color: var(--dim); font-size: 13px; margin: 8px 3px; }
+
+  /* ---- Relecture ---- */
+  dialog { border: 0; padding: 18px; border-radius: 20px; background: var(--panel); color: var(--text); max-width: min(94vw, 760px); max-height: 94vh; }
+  dialog::backdrop { background: rgba(0,0,0,.75); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  dialog video, dialog img { display: block; margin: 0 auto; max-width: 100%; max-height: 60vh; max-height: 60dvh; border-radius: 12px; background: #000; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .btn { flex: 1 1 auto; text-align: center; padding: 11px 18px; border-radius: 12px; background: var(--raise); color: var(--text); text-decoration: none; font-weight: 600; }
+  .btn.main { background: #fff; color: #111; }
+
+  /* ---- Mac / grand écran : image à gauche, réglages à droite ---- */
+  @media (min-width: 820px) and (min-height: 500px) {
+    body { grid-template-columns: minmax(0, 1fr) 432px; grid-template-rows: minmax(0, 1fr) auto; }
+    .stage-area { margin: 18px 18px 0; }
+    .bar { grid-row: 2; padding: 14px; }
+    .panel { grid-column: 2; grid-row: 1 / 3; border-radius: 0; display: flex; flex-direction: column; min-height: 0; }
+    .tabs { padding: 16px 12px 0; }
+    .page { height: auto; flex: 1; min-height: 0; padding: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; align-items: start; overflow: visible; }
+    .card, .card .pic { width: 100%; }
+    .card .pic { height: 100px; }
+  }
+  /* ---- Volet fermé : l'image remplit la fenêtre, comme dans Photo Booth ---- */
+  body.wide { display: block; background: #000; }
+  body.wide .panel { display: none; }
+  body.wide .stage-area { position: absolute; inset: 0; margin: 0; }
+  body.wide.tall .stage-area { place-items: start center; }   /* l'image monte sous l'heure, les boutons occupent la place libre en bas */
+  body.wide .stage { border-radius: 0; }
+  body.wide .badge, body.wide .compare { margin-top: env(safe-area-inset-top); }
+  body.wide .bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: none;
+    padding: 40px 10px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.55));
+  }
+  body.wide .bar button { pointer-events: auto; }
+  body.wide .round { background: rgba(38,36,43,.82); }
+  body.wide .toast { bottom: 116px; }
+  @media (max-width: 420px) { .bar { gap: 14px; } }
+  /* Clavier ouvert : on garde l'image et le champ de texte visibles */
+  body.typing .bar { display: none; }
+
+  /* ---- iPhone tenu à l'horizontale : boutons à droite, sous le pouce ---- */
+  @media (orientation: landscape) and (max-height: 499px) {
+    body { grid-template-columns: minmax(0, 1fr) 300px auto; grid-template-rows: minmax(0, 1fr); padding-left: env(safe-area-inset-left); }
+    .stage-area { margin: 10px; }
+    .panel { grid-column: 2; grid-row: 1; border-radius: 0; display: flex; flex-direction: column; min-height: 0; }
+    .page { height: auto; flex: 1; min-height: 0; }
+    .grid { flex-wrap: wrap; overflow: visible; }
+    .bar { grid-column: 3; grid-row: 1; flex-direction: column; gap: 12px; padding: 10px calc(10px + env(safe-area-inset-right)) 10px 10px; }
+    .round { width: 44px; height: 44px; }
+    body.wide { padding-left: 0; }
+    body.wide.tall .stage-area { place-items: center; }
+    body.wide .bar { left: auto; top: 0; padding: 10px calc(14px + env(safe-area-inset-right)) 10px 30px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.45)); }
+    body.wide .compare { right: 24px; }
+    body.wide .toast { bottom: 20px; }
+    dialog video, dialog img { max-height: 50dvh; }
+  }
+
+  /* ---- Invitation à installer l'appli ---- */
+  .install { position: fixed; z-index: 5; left: 12px; right: 12px; top: calc(56px + env(safe-area-inset-top)); max-width: 460px; margin: 0 auto;
+    display: flex; gap: 10px; align-items: center; padding: 10px 6px 10px 16px; border-radius: 16px; background: rgba(38,36,43,.96); }
+  .install p { margin: 0; flex: 1; }
+  .install button { min-width: 44px; min-height: 44px; font-size: 18px; }
+  #timerBtn { position: relative; }
+  #timerBtn span { position: absolute; right: -3px; top: -3px; min-width: 20px; padding: 1px 5px; border-radius: 10px; background: #fff; color: #111; font-size: 12px; font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) { .badge i, .flash.on { animation: none; } }
+</style>
+</head>
+<body>
+
+<main class="stage-area" id="area">
+  <div class="stage" id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="out"></canvas>
+    <canvas id="view"></canvas>
+    <div class="badge" id="badge" hidden><i></i><span id="timer">00:00</span></div>
+    <button class="compare" id="compare" title="Maintenir pour voir l'image sans effet">Voir sans effet</button>
+    <div class="count" id="count" hidden></div>
+    <div class="flash" id="flash"></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <div class="error" id="error" hidden><p id="errorText"></p><button class="btn main" id="retry">Réessayer</button></div>
+  </div>
+</main>
+
+<div class="bar">
+  <button class="round" id="panelBtn" title="Afficher ou masquer les effets (E)" aria-label="Effets" aria-expanded="true" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg></button>
+  <button class="round" id="snapBtn" title="Prendre une photo (P)" aria-label="Prendre une photo"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg></button>
+  <button class="rec" id="recBtn" title="Filmer (barre d'espace)" aria-label="Filmer"></button>
+  <button class="round" id="flipBtn" title="Changer de caméra" aria-label="Changer de caméra"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15.5-5.2L21 8M21 3v5h-5M21 13a9 9 0 0 1-15.5 5.2L3 16M3 21v-5h5"/></svg></button>
+  <button class="round" id="timerBtn" aria-label="Compte à rebours"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/></svg><span id="timerTag"></span></button>
+</div>
+
+<section class="panel" id="panel">
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="style">Styles</button>
+    <button class="tab" role="tab" data-tab="mask">Masques</button>
+    <button class="tab" role="tab" data-tab="bg">Fonds</button>
+    <button class="tab" role="tab" data-tab="sticker">Stickers</button>
+    <button class="tab" role="tab" data-tab="text">Texte</button>
+    <button class="tab" role="tab" data-tab="settings">Réglages</button>
+  </div>
+  <div class="page" data-page="style">
+    <label class="slider" id="amountRow">Intensité <input type="range" id="amount" min="0" max="100" value="100"><output id="amountOut">100 %</output></label>
+    <div class="grid" id="styleGrid"></div>
+  </div>
+  <div class="page" data-page="mask" hidden><div class="grid" id="maskGrid"></div></div>
+  <div class="page" data-page="bg" hidden>
+    <div class="grid" id="bgGrid"></div>
+    <p class="note">Le fond se combine avec n'importe quel style.</p>
+    <input type="file" id="bgFile" accept="image/*" hidden>
+  </div>
+  <div class="page" data-page="sticker" hidden><div class="grid" id="stickerGrid"></div></div>
+  <div class="page" data-page="text" hidden>
+    <textarea class="field" id="textInput" rows="2" maxlength="120" placeholder="Ton texte…" aria-label="Texte à afficher"></textarea>
+    <div class="set" id="textColors"><span>Couleur</span></div>
+    <label class="slider">Taille <input type="range" id="textSize" min="4" max="18" step="0.5"></label>
+    <p class="note">Fais glisser le texte sur l'image pour le placer.</p>
+  </div>
+  <div class="page" data-page="settings" hidden>
+    <div class="set" data-opt="size"><span>Taille des photos et vidéos</span><button class="chip" data-v="auto">Auto</button><button class="chip" data-v="720">HD 720p</button><button class="chip" data-v="1080">Full HD 1080p</button></div>
+    <div class="set" data-opt="format"><span>Format</span><button class="chip" data-v="auto">Plein cadre</button><button class="chip" data-v="21:9">Cinéma 21:9</button><button class="chip" data-v="16:9">16:9</button><button class="chip" data-v="4:3">4:3</button><button class="chip" data-v="1:1">1:1</button><button class="chip" data-v="9:16">9:16</button></div>
+    <div class="set" data-opt="mirror"><span>Sens des photos et vidéos</span><button class="chip" data-v="1">Comme à l'écran</button><button class="chip" data-v="0">Sens normal</button></div>
+    <div class="set" data-opt="delay"><span>Compte à rebours</span><button class="chip" data-v="0">Sans</button><button class="chip" data-v="3">3 s</button><button class="chip" data-v="10">10 s</button></div>
+    <div class="set" data-opt="mic"><span>Micro</span><button class="chip" data-v="1">Activé</button><button class="chip" data-v="0">Coupé</button></div>
+    <p class="note" id="info"></p>
+  </div>
+</section>
+
+<div class="install" id="install" hidden>
+  <p><strong>Installe l'appli :</strong> ouvre le menu Partager de Safari, puis touche «&nbsp;Sur l'écran d'accueil&nbsp;».</p>
+  <button id="installClose" aria-label="Fermer">✕</button>
+</div>
+
+<dialog id="review">
+  <h2 id="reviewTitle"></h2>
+  <img id="reviewImg" alt="Ta photo" hidden>
+  <video id="reviewVideo" controls playsinline loop></video>
+  <div class="actions">
+    <button class="btn main" id="shareBtn">Enregistrer ou partager</button>
+    <a class="btn main" id="saveBtn">Télécharger</a>
+    <button class="btn" id="redoBtn">Refaire</button>
+    <button class="btn" id="closeBtn">Fermer</button>
+  </div>
+  <p class="note" id="saveHelp"></p>
+</dialog>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const newCanvas = (w = 1, h = 1) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+/* =====================================================================
+   1. ÉTAT (mémorisé d'une ouverture à l'autre)
+   ===================================================================== */
+const DEFAULTS = {
+  style: 'normal', amounts: {}, mask: 'none', bg: 'none', sticker: 'none',
+  format: 'auto', size: 'auto', panel: false, mirror: '1', delay: '3', mic: '1',
+  text: '', textColor: '#ffffff', textSize: 8, textX: 0.5, textY: 0.82
+};
+let S = { ...DEFAULTS };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('live-edit') || '{}') }; } catch (e) {}
+if (S.version !== 2) { S.version = 2; S.format = 'auto'; }   // l'ancien réglage 9:16 par défaut n'était pas un choix
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem('live-edit', JSON.stringify(S)); } catch (e) {} }, 300);
+}
+
+const video = $('video');
+const view = $('view'), vctx = view.getContext('2d');   // ce qu'on voit
+const out = $('out'), octx = out.getContext('2d');      // enregistrement en « sens normal »
+
+let W = 720, H = 1280;
+let mirrored = true;          // caméra avant : l'écran se comporte comme un miroir
+let comparing = false;
+let recording = null, countdown = 0;
+let toastTimer = 0;
+
+function toast(msg, ms = 2600) {
+  $('toast').textContent = msg;
+  $('toast').hidden = !msg;
+  clearTimeout(toastTimer);
+  if (msg && ms) toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms);
+}
+
+/* =====================================================================
+   2. STYLES : un petit programme par effet, exécuté par la carte graphique
+      o = couleur d'origine, c = résultat, a = intensité, b = image floutée
+   ===================================================================== */
+const STYLES = [
+  { id: 'normal', name: 'Normal', fixed: true, code: '' },
+  { id: 'beauty', name: 'Peau douce', code: `
+      vec3 sum=o; float n=1.;
+      for(int i=0;i<24;i++){ float f=float(i)+.5, g=f*2.39996;
+        vec3 q=texture2D(s,v+vec2(cos(g),sin(g))*sqrt(f/24.)*.013*min(r.x,r.y)/r).rgb;
+        vec3 d=q-o; float w=exp(-dot(d,d)*70.); sum+=q*w; n+=w; }
+      c=sum/n; c=bri(sat(c,1.06),1.04);` },
+  { id: 'warm', name: 'Chaud', code: 'c=bri(sep(sat(c,1.3),.15),1.05);' },
+  { id: 'cold', name: 'Froid', code: 'c=con(bri(hue(sat(c,1.1),10.),1.05),1.05);c=clamp(c*vec3(.94,1.,1.1),0.,1.);' },
+  { id: 'bw', name: 'N&B', code: 'c=con(gra(c),1.1);' },
+  { id: 'vintage', name: 'Vintage', code: 'c=sat(bri(con(sep(c,.4),.9),1.1),.8);' },
+  { id: 'vivid', name: 'Vif', code: 'c=con(sat(c,1.6),1.15);' },
+  { id: 'drama', name: 'Dramatique', code: 'c=sat(bri(con(c,1.45),.9),.65);' },
+  { id: 'lomo', name: 'Lomo', code: 'c=sep(bri(sat(con(c,1.35),1.45),.95),.12);c*=vig(.55);' },
+  { id: 'neon', name: 'Néon', code: 'c=bri(hue(con(sat(c,2.2),1.3),290.),1.1);' },
+  { id: 'infrared', name: 'Infrarouge', code: 'c=bri(con(sat(hue(c,300.),2.5),1.2),1.05);' },
+  { id: 'negative', name: 'Négatif', code: 'c=1.-c;' },
+  { id: 'red', name: 'Rouge', code: 'float l=con(gra(c),1.2).r;c=mix(vec3(.06,0.,.01),vec3(1.,.1,.12),st(l*1.35));c=mix(c,vec3(1.,.82,.78),st(l*2.6-1.6));' },
+  { id: 'cyan', name: 'Bleu-vert', code: 'c=con(hue(sat(sep(gra(c),1.),6.),150.),1.1);' },
+  { id: 'thermal', name: 'Thermique', code: `
+      float x=lum(o)*6.;
+      c=mix(vec3(0.),vec3(.118,0.,.431),st(x)); c=mix(c,vec3(.47,0.,.588),st(x-1.));
+      c=mix(c,vec3(.863,.078,.235),st(x-2.)); c=mix(c,vec3(1.,.431,0.),st(x-3.));
+      c=mix(c,vec3(1.,.863,0.),st(x-4.)); c=mix(c,vec3(1.),st(x-5.));` },
+  { id: 'nightvision', name: 'Vision nocturne', blur: 1.6, code: `
+      float n=pow(lum(o),.8)*.95, g=pow(lum(texture2D(b,v).rgb),1.6)*.4;
+      n=1.-(1.-n)*(1.-g); n+=(noise(180.)-.5)*.16; n*=.92+.08*step(.34,fract(v.y*r.y/3.));
+      c=vec3(.05,1.,.15)*n;
+      c*=vig(.6);` },
+  { id: 'xray', name: 'Rayons X', code: `
+      vec2 e=vec2(2.)/r; float l=lum(o);
+      float g=min(1.,(abs(l-lum(texture2D(s,v+vec2(e.x,0.)).rgb))+abs(l-lum(texture2D(s,v-vec2(0.,e.y)).rgb)))*6.);
+      float k=max(pow(1.-l,1.6),g); c=min(vec3(1.),vec3(.55,.78,1.)*k+vec3(.7,.86,1.)*g);` },
+  { id: 'sketch', name: 'Croquis', blur: 0.9, code: `
+      float g=lum(o), q=lum(texture2D(b,v).rgb); float k=clamp((g+.07)/(q+.07),0.,1.);
+      c=vec3(pow(k,2.6));c*=vec3(1.,.99,.965);` },
+  { id: 'cartoon', name: 'BD', code: `
+      vec3 sum=o; float n=1.;
+      for(int i=0;i<16;i++){ float f=float(i)+.5, g=f*2.39996;
+        vec3 q=texture2D(s,v+vec2(cos(g),sin(g))*sqrt(f/16.)*.01*min(r.x,r.y)/r).rgb;
+        vec3 d=q-o; float w=exp(-dot(d,d)*30.); sum+=q*w; n+=w; }
+      c=sat(sum/n,1.5); float l=lum(c); float z=(floor(l*6.)+smoothstep(.35,.65,fract(l*6.)))/6.;
+      c*=(z+.06)/max(l,.05);
+      vec2 e=.0024*min(r.x,r.y)/r;
+      float gx=lum(texture2D(s,v+vec2(e.x,0.)).rgb)-lum(texture2D(s,v-vec2(e.x,0.)).rgb);
+      float gy=lum(texture2D(s,v+vec2(0.,e.y)).rgb)-lum(texture2D(s,v-vec2(0.,e.y)).rgb);
+      c*=1.-smoothstep(.14,.3,length(vec2(gx,gy)));` },
+  { id: 'pixel', name: 'Pixel Art', direct: true, code: `
+      float px=mix(110.,26.,a); vec2 q=floor(px*r/min(r.x,r.y)+.5);
+      c=texture2D(s,(floor(v*q)+.5)/q).rgb; c=mix(c,floor(sat(c,1.25)*8.+.5)/8.,.8);` },
+  { id: 'oldfilm', name: 'Vieux film', code: `
+      c=sep(con(c,1.1),.75)*vec3(1.,.93,.78); c*=vig(.8);
+      c+=(noise(240.)-.5)*.14; c*=.96+.07*hash(vec2(floor(t*14.),3.));
+      float k=floor(t*9.), x=hash(vec2(k,7.));
+      if(hash(vec2(k,1.))>.72) c+=.4*(1.-smoothstep(0.,1.6/r.x,abs(v.x-x-(v.y-.5)*.01)));` },
+  { id: 'vhs', name: 'VHS', code: `
+      float k=floor(t*12.), y=hash(vec2(k,2.)); vec2 u=v;
+      if(hash(vec2(k,5.))>.8) u.x+=(hash(vec2(k,6.))-.5)*.05*step(abs(v.y-y),.02);
+      u.x+=(hash(vec2(floor(v.y*240.),k))-.5)*.0025;
+      c=vec3(texture2D(s,u+vec2(.005,0.)).r,texture2D(s,u).g,texture2D(s,u-vec2(.005,0.)).b);
+      c=con(sat(c,1.25),.95)+vec3(0.,.015,.04); c+=(noise(200.)-.5)*.12;
+      c*=.88+.12*step(.5,fract(v.y*240.));` },
+  { id: 'glitch', name: 'Glitch', code: `
+      float k=floor(t*10.), on=step(.45,hash(vec2(floor(t*2.5),9.)));
+      float h=hash(vec2(floor(v.y*18.),k)); vec2 u=v; u.x+=on*step(.78,h)*(hash(vec2(k,h))-.5)*.22;
+      float q=.006+on*.016;
+      c=vec3(texture2D(s,u+vec2(q,0.)).r,texture2D(s,u).g,texture2D(s,u-vec2(q,0.)).b);` },
+  { id: 'grain', name: 'Grain', code: 'c+=(noise(260.)-.5)*.26;' },
+  { id: 'vignette', name: 'Vignette', code: 'c*=vig(.9);' },
+  { id: 'kaleido', name: 'Kaléido x2', fixed: true, kaleido: 2, code: '' },
+  { id: 'kaleido4', name: 'Kaléido x4', fixed: true, kaleido: 4, code: '' }
+];
+const styleById = Object.fromEntries(STYLES.map((s) => [s.id, s]));
+
+const HEAD = `precision highp float; varying vec2 v;
+uniform sampler2D s,b,m,g2; uniform vec2 r,crop,off; uniform float t,a;
+float st(float x){return clamp(x,0.,1.);}
+vec3 sn(vec3 c){return clamp(c,0.,1.);}
+float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float noise(float n){return hash(floor(v*r/min(r.x,r.y)*n)+floor(t*15.)*vec2(17.,31.));}
+float vig(float k){vec2 p=(v-.5)*r/max(r.x,r.y);return 1.-k*smoothstep(.22,.72,length(p));}
+/* Mêmes formules que les filtres CSS du même nom */
+vec3 sat(vec3 c,float k){return sn(mix(vec3(dot(c,vec3(.213,.715,.072))),c,k));}
+vec3 gra(vec3 c){return vec3(dot(c,vec3(.2126,.7152,.0722)));}
+vec3 sep(vec3 c,float k){return sn(mix(c,vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131))),k));}
+vec3 bri(vec3 c,float k){return sn(c*k);}
+vec3 con(vec3 c,float k){return sn((c-.5)*k+.5);}
+vec3 hue(vec3 c,float d){float x=radians(d),C=cos(x),S=sin(x);return sn(vec3(
+ dot(c,vec3(.213+C*.787-S*.213,.715-C*.715-S*.715,.072-C*.072+S*.928)),
+ dot(c,vec3(.213-C*.213+S*.143,.715+C*.285+S*.140,.072-C*.072-S*.283)),
+ dot(c,vec3(.213-C*.213-S*.787,.715-C*.715+S*.715,.072+C*.928+S*.072))));}
+`;
+const FRAG = {
+  crop: 'void main(){gl_FragColor=vec4(texture2D(s,v*crop+off).rgb,1.);}',
+  blur: `void main(){vec2 d=off; vec3 c=texture2D(s,v).rgb*.227027;
+    c+=(texture2D(s,v+d*1.384615).rgb+texture2D(s,v-d*1.384615).rgb)*.316216;
+    c+=(texture2D(s,v+d*3.230769).rgb+texture2D(s,v-d*3.230769).rgb)*.070270; gl_FragColor=vec4(c,1.);}`
+};
+const bgFrag = (code) => `void main(){vec3 o=texture2D(s,v).rgb,c=o; float k=smoothstep(.42,.82,texture2D(m,v).a);
+  ${code} gl_FragColor=vec4(mix(c,o,k),1.);}`;
+const BGS = [
+  { id: 'none', name: 'Aucun', icon: '🚫' },
+  { id: 'blur', name: 'Flou', icon: '💧', blur: true, code: 'c=texture2D(b,v).rgb;' },
+  { id: 'gray', name: 'Fond N&B', icon: '🌓', code: 'c=gra(o)*.85;' },
+  { id: 'dark', name: 'Studio noir', icon: '🎬', code: 'c=mix(vec3(.17,.17,.2),vec3(.02,.02,.03),smoothstep(.0,.75,length(v-vec2(.5,.6))));' },
+  { id: 'sunset', name: 'Coucher de soleil', icon: '🌇', code: 'c=mix(vec3(1.,.68,.36),vec3(.86,.27,.42),smoothstep(0.,.55,v.y));c=mix(c,vec3(.24,.13,.42),smoothstep(.5,1.,v.y));' },
+  { id: 'green', name: 'Fond vert', icon: '🟩', code: 'c=vec3(0.,.69,.25);' },
+  { id: 'image', name: 'Mon image', icon: '🖼️', code: 'c=texture2D(g2,v*crop+off).rgb;' }
+];
+const bgById = Object.fromEntries(BGS.map((b) => [b.id, b]));
+
+/* =====================================================================
+   3. MOTEUR WEBGL
+   ===================================================================== */
+const glCanvas = newCanvas();
+let gl = null, programs = {}, T = {}, maskReady = false, bgImage = null;
+
+function initGL() {
+  gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
+  if (!gl) return false;
+  programs = {}; T = {}; maskReady = false;
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  for (const k of ['video', 'mask', 'image']) T[k] = makeTexture();
+  for (const k of ['src', 'bg', 'blurA', 'blurB']) T[k] = { ...makeTexture(), fbo: gl.createFramebuffer() };
+  if (bgImage) upload(T.image, bgImage);
+  sizeTargets();
+  return true;
+}
+glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; });
+glCanvas.addEventListener('webglcontextrestored', initGL);
+
+function makeTexture() {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  return { tex, w: 1, h: 1 };
+}
+function sizeTarget(t, w, h) {
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, t.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+  t.w = w; t.h = h;
+}
+function sizeTargets() {
+  glCanvas.width = W; glCanvas.height = H;
+  if (!gl) return;
+  sizeTarget(T.src, W, H); sizeTarget(T.bg, W, H);
+  sizeTarget(T.blurA, W >> 2, H >> 2); sizeTarget(T.blurB, W >> 2, H >> 2);
+}
+function upload(t, source) {
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, t.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+}
+function program(key, frag) {
+  if (programs[key]) return programs[key];
+  const p = gl.createProgram();
+  const add = (type, src) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(key, gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  };
+  add(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}');
+  add(gl.FRAGMENT_SHADER, HEAD + frag);
+  gl.bindAttribLocation(p, 0, 'p');
+  gl.linkProgram(p);
+  gl.useProgram(p);
+  const u = {};
+  for (const n of ['s', 'b', 'm', 'g2', 'r', 'crop', 'off', 't', 'a']) u[n] = gl.getUniformLocation(p, n);
+  ['s', 'b', 'm', 'g2'].forEach((n, i) => gl.uniform1i(u[n], i));
+  return (programs[key] = { p, u });
+}
+/* Dessine un plein écran : textures lues → cible (ou canvas si target est nul) */
+function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0] } = {}) {
+  gl.useProgram(prog.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+  w = w || (target ? target.w : W); h = h || (target ? target.h : H);
+  gl.viewport(0, 0, w, h);
+  textures.forEach((t, i) => { if (t) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.tex); } });
+  gl.uniform2f(prog.u.r, w, h);
+  gl.uniform2f(prog.u.crop, crop[0], crop[1]);
+  gl.uniform2f(prog.u.off, off[0], off[1]);
+  gl.uniform1f(prog.u.t, (performance.now() / 1000) % 600);
+  gl.uniform1f(prog.u.a, a);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+/* Recadrage « cover » : remplit le format choisi sans déformer */
+function cover(sw, sh, dw = W, dh = H) {
+  const k = Math.min(sw / dw, sh / dh);
+  const cx = (dw * k) / sw, cy = (dh * k) / sh;
+  return { crop: [cx, cy], off: [(1 - cx) / 2, (1 - cy) / 2] };
+}
+function blurInto(source, spread, rounds) {
+  const prog = program('blur', FRAG.blur);
+  let from = source;
+  for (let i = 0; i < rounds; i++) {
+    const d = spread * (1 + i);
+    pass(prog, T.blurA, [from], { off: [d / T.blurA.w, 0] });
+    pass(prog, T.blurB, [T.blurA], { off: [0, d / T.blurB.h] });
+    from = T.blurB;
+  }
+}
+let base = null;   // image recadrée, fond remplacé, avant le style
+function prepareBase() {
+  upload(T.video, video);
+  pass(program('crop', FRAG.crop), T.src, [T.video], cover(video.videoWidth, video.videoHeight));
+  base = T.src;
+  const bg = bgById[S.bg];
+  if (!comparing && bg && bg.code && maskReady && (bg.id !== 'image' || bgImage)) {
+    if (bg.blur) blurInto(T.src, 1.1, 4);
+    const fit = bg.id === 'image' ? cover(bgImage.width, bgImage.height) : {};
+    pass(program('bg-' + bg.id, bgFrag(bg.code)), T.bg, [T.src, T.blurB, T.mask, T.image], fit);
+    base = T.bg;
+  }
+}
+function drawStyle(style, amount, w = W, h = H) {
+  if (style.blur) blurInto(base, style.blur, 2);
+  const end = style.direct ? 'c' : 'mix(o,c,a)';
+  const prog = program(style.kaleido ? 'normal' : style.id,
+    `void main(){vec3 o=texture2D(s,v).rgb,c=o;${style.code} gl_FragColor=vec4(sn(${end}),1.);}`);
+  pass(prog, null, [base, T.blurB], { w, h, a: amount });
+}
+
+/* =====================================================================
+   4. IA (visage et silhouette) : chargée seulement quand on s'en sert
+   ===================================================================== */
+const MODELS = 'models/';   // livrés avec la page : aucun autre site n'est contacté
+const aiCanvas = newCanvas(), aiCtx = aiCanvas.getContext('2d');
+const AI = {
+  face: {
+    url: MODELS + 'face_mesh/', file: 'face_mesh.js', cls: 'FaceMesh', label: 'le suivi du visage',
+    options: { maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 },
+    wanted: () => S.mask !== 'none', onResults: onFace
+  },
+  body: {
+    url: MODELS + 'selfie_segmentation/', file: 'selfie_segmentation.js', cls: 'SelfieSegmentation', label: 'la détection du fond',
+    options: { modelSelection: 0 },
+    wanted: () => S.bg !== 'none', onResults: onBody
+  }
+};
+function loadScript(src) {
+  return new Promise((ok, ko) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = ok; el.onerror = () => { el.remove(); ko(new Error('chargement impossible')); };
+    document.head.append(el);
+  });
+}
+async function loadModel(ai) {
+  ai.state = 'loading';
+  toast(`Chargement de ${ai.label}…`, 0);
+  try {
+    if (!window[ai.cls]) await loadScript(ai.url + ai.file);
+    ai.model = new window[ai.cls]({ locateFile: (f) => ai.url + f });
+    ai.model.setOptions(ai.options);
+    ai.model.onResults(ai.onResults);
+    await ai.model.initialize();
+    ai.state = 'ready'; ai.fails = 0;
+    toast('');
+  } catch (e) {
+    console.error(e);
+    ai.state = 'failed';
+    toast(`Impossible de charger ${ai.label}. Vérifie ta connexion internet, puis choisis l'effet à nouveau.`, 6000);
+  }
+}
+/* Une seule analyse à la fois, sans jamais bloquer la boucle d'affichage */
+let aiBusy = false, aiTurn = 0, aiRest = 0;
+async function runAI(now) {
+  if (aiBusy || now < aiRest || comparing) return;
+  const wanted = [AI.face, AI.body].filter((x) => x.wanted() && x.state !== 'failed');
+  if (!wanted.length) return;
+  const ai = wanted[aiTurn++ % wanted.length];
+  aiBusy = true;
+  try {
+    if (ai.state !== 'ready') await loadModel(ai);
+    if (ai.state === 'ready') {
+      const k = 384 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
+      if (aiCanvas.width !== w || aiCanvas.height !== h) { aiCanvas.width = w; aiCanvas.height = h; }
+      const { crop, off } = cover(video.videoWidth, video.videoHeight);
+      aiCtx.drawImage(video, off[0] * video.videoWidth, off[1] * video.videoHeight, crop[0] * video.videoWidth, crop[1] * video.videoHeight, 0, 0, w, h);
+      const t0 = performance.now();
+      await ai.model.send({ image: aiCanvas });
+      ai.fails = 0;
+      // Machine lente : on espace les analyses pour laisser respirer l'image.
+      aiRest = performance.now() + Math.min(120, Math.max(0, (performance.now() - t0) - 12));
+    }
+  } catch (e) {
+    console.error(e);
+    if (++ai.fails >= 5) { ai.state = 'failed'; toast(`${ai.label[0].toUpperCase() + ai.label.slice(1)} s'est arrêté. Choisis l'effet à nouveau pour le relancer.`, 6000); }
+  } finally { aiBusy = false; }
+}
+const maskCanvas = newCanvas(), maskCtx = maskCanvas.getContext('2d');
+function onBody(res) {
+  const m = res.segmentationMask;
+  if (!gl || !m) return;
+  // Passage par un canvas : un ImageBitmap envoyé tel quel arriverait tête en bas.
+  if (maskCanvas.width !== m.width || maskCanvas.height !== m.height) { maskCanvas.width = m.width; maskCanvas.height = m.height; }
+  maskCtx.clearRect(0, 0, m.width, m.height);
+  maskCtx.drawImage(m, 0, 0);
+  upload(T.mask, maskCanvas); maskReady = true;
+}
+/* Points du visage utiles aux masques, lissés pour éviter les tremblements */
+const POINTS = { cheekL: 234, cheekR: 454, eyeLo: 33, eyeLi: 133, eyeRi: 362, eyeRo: 263, nose: 4, noseBase: 2, top: 10, chin: 152, lipUp: 0, lipIn: 13, lipLow: 14 };
+let face = null, faceSeen = 0;
+function onFace(res) {
+  const lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  if (!lm) return;
+  const now = performance.now();
+  const fresh = !face || now - faceSeen > 400;
+  const size = Math.hypot(lm[454].x - lm[234].x, lm[454].y - lm[234].y) || 0.1;
+  const next = {};
+  for (const k in POINTS) {
+    const p = lm[POINTS[k]], q = fresh ? p : face[k];
+    const d = Math.hypot(p.x - q.x, p.y - q.y) / size;
+    const f = clamp(0.35 + d * 12, 0, 1);         // immobile : très lissé, rapide : très réactif
+    next[k] = { x: q.x + (p.x - q.x) * f, y: q.y + (p.y - q.y) * f };
+  }
+  face = next; faceSeen = now;
+}
+
+/* =====================================================================
+   5. MASQUES : dessinés dans le repère du visage
+      origine = entre les deux yeux, 1 unité = largeur du visage,
+      l'axe suit l'inclinaison de la tête.
+   ===================================================================== */
+const MASKS = [
+  { id: 'none', name: 'Aucun', icon: '🚫' }, { id: 'glasses', name: 'Lunettes', icon: '🕶️' },
+  { id: 'dog', name: 'Chien', icon: '🐶' }, { id: 'cat', name: 'Chat', icon: '🐱' },
+  { id: 'bunny', name: 'Lapin', icon: '🐰' }, { id: 'koala', name: 'Koala', icon: '🐨' },
+  { id: 'crown', name: 'Couronne', icon: '👑' }, { id: 'mustache', name: 'Moustache', icon: '🥸' },
+  { id: 'hearteyes', name: 'Yeux cœur', icon: '😍' }, { id: 'flowers', name: 'Fleurs', icon: '🌸' }
+];
+function drawMask(c) {
+  if (!face || performance.now() - faceSeen > 400) return;
+  const P = {};
+  for (const k in face) P[k] = { x: face[k].x * W, y: face[k].y * H };
+  const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  const eyeL = mid(P.eyeLo, P.eyeLi), eyeR = mid(P.eyeRi, P.eyeRo), o = mid(eyeL, eyeR);
+  const ang = Math.atan2(P.eyeRo.y - P.eyeLo.y, P.eyeRo.x - P.eyeLo.x);
+  const u = Math.max(Math.hypot(P.cheekR.x - P.cheekL.x, P.cheekR.y - P.cheekL.y), Math.hypot(P.chin.x - P.top.x, P.chin.y - P.top.y) * 0.78);
+  if (!(u > 4)) return;
+  const cos = Math.cos(ang) / u, sin = Math.sin(ang) / u;
+  const loc = (p) => ({ x: (p.x - o.x) * cos + (p.y - o.y) * sin, y: (p.y - o.y) * cos - (p.x - o.x) * sin });
+  const L = { eyeL: loc(eyeL), eyeR: loc(eyeR), nose: loc(P.nose), top: loc(P.top), lip: loc(P.lipIn), lipLow: loc(P.lipLow), stache: loc(mid(P.noseBase, P.lipUp)), cheekL: loc(P.cheekL), cheekR: loc(P.cheekR) };
+  L.open = L.lipLow.y - L.lip.y;
+  c.save();
+  c.translate(o.x, o.y); c.rotate(ang); c.scale(u, u);
+  c.lineJoin = c.lineCap = 'round';
+  MASK_ART[S.mask](c, L);
+  c.restore();
+}
+const ell = (c, x, y, rx, ry, color, rot = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, 7); c.fill(); };
+function shape(c, color, pts, stroke, lw) {
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (const p of pts.slice(1)) p.length === 2 ? c.lineTo(...p) : p.length === 4 ? c.quadraticCurveTo(...p) : c.bezierCurveTo(...p);
+  c.closePath();
+  if (color) { c.fillStyle = color; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+}
+function sides(c, x, y, fn) {        // dessine un élément et son symétrique
+  for (const d of [-1, 1]) { c.save(); c.translate(x[d < 0 ? 0 : 1], y); c.scale(d, 1); fn(); c.restore(); }
+}
+function snout(c, n, rx, ry, color) {
+  shape(c, color, [[n.x - rx, n.y - ry * .5], [n.x - rx * .9, n.y - ry, n.x, n.y - ry], [n.x + rx * .9, n.y - ry, n.x + rx, n.y - ry * .5], [n.x + rx * .9, n.y + ry * .5, n.x, n.y + ry], [n.x - rx * .9, n.y + ry * .5, n.x - rx, n.y - ry * .5]]);
+  ell(c, n.x - rx * .25, n.y - ry * .55, rx * .3, ry * .16, 'rgba(255,255,255,.45)', -.15);
+}
+function whiskers(c, L, color) {
+  c.strokeStyle = color; c.lineWidth = .011;
+  sides(c, [L.nose.x - .17, L.nose.x + .17], L.nose.y + .06, () => {
+    for (const k of [-1, 0, 1]) { c.beginPath(); c.moveTo(0, k * .035); c.quadraticCurveTo(.15, k * .06 - .02, .32, k * .11); c.stroke(); }
+  });
+}
+function heart(c, x, y, s, color) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  shape(c, color, [[0, .48], [-.28, .24, -.52, .04, -.52, -.18], [-.52, -.48, -.14, -.54, 0, -.24], [.14, -.54, .52, -.48, .52, -.18], [.52, .04, .28, .24, 0, .48]]);
+  ell(c, -.27, -.24, .1, .07, 'rgba(255,255,255,.55)', -.6);
+  c.restore();
+}
+const MASK_ART = {
+  glasses(c, L) {
+    const w = .4, h = .27, y = .015;
+    const lens = [[-w * .5, -h * .42], [0, -h * .56, w * .5, -h * .46], [w * .52, h * .1, w * .36, h * .42], [w * .3, h * .52, w * .1, h * .52], [-w * .14, h * .52], [-w * .36, h * .52, -w * .42, h * .3], [-w * .5, 0, -w * .5, -h * .42]];
+    c.strokeStyle = '#121214'; c.lineWidth = .05;
+    c.beginPath(); c.moveTo(L.eyeL.x - .16, y - .07); c.lineTo(L.cheekL.x, y - .04); c.moveTo(L.eyeR.x + .16, y - .07); c.lineTo(L.cheekR.x, y - .04); c.stroke();
+    c.lineWidth = .04; c.beginPath(); c.moveTo(L.eyeL.x + .16, y - .06); c.quadraticCurveTo(0, y - .11, L.eyeR.x - .16, y - .06); c.stroke();
+    sides(c, [L.eyeL.x, L.eyeR.x], y, () => {
+      const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
+      g.addColorStop(0, 'rgba(12,12,16,.97)'); g.addColorStop(1, 'rgba(52,50,60,.86)');
+      shape(c, g, lens, '#121214', .035);
+      c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.16)';
+      c.beginPath(); c.moveTo(-.12, -.2); c.lineTo(-.02, -.2); c.lineTo(-.12, .2); c.lineTo(-.22, .2); c.fill(); c.restore();
+    });
+  },
+  dog(c, L) {
+    sides(c, [L.top.x - .36, L.top.x + .36], L.top.y + .02, () => {
+      shape(c, '#6b4327', [[-.12, -.02], [-.06, -.24, .16, -.2], [.42, -.14, .4, .22], [.38, .5, .24, .5], [.08, .48, .1, .22], [.1, .06, -.12, -.02]]);
+      shape(c, '#8a5a38', [[.08, -.1], [.32, -.06, .32, .2], [.31, .4, .24, .41], [.16, .38, .18, .18], [.18, .02, .08, -.1]]);
+    });
+    if (L.open > .045) {              // la langue sort quand on ouvre la bouche
+      const len = clamp(L.open * 2.4, .16, .42), x = L.lip.x, y = L.lip.y + L.open * .45;
+      shape(c, '#ee6f8b', [[x - .1, y], [x + .1, y], [x + .13, y + len, x, y + len], [x - .13, y + len, x - .1, y]]);
+      c.strokeStyle = 'rgba(150,30,60,.45)'; c.lineWidth = .012; c.beginPath(); c.moveTo(x, y + .02); c.lineTo(x, y + len * .72); c.stroke();
+    }
+    snout(c, L.nose, .13, .1, '#1b1718');
+  },
+  cat(c, L) {
+    sides(c, [L.top.x - .3, L.top.x + .3], L.top.y + .02, () => {
+      shape(c, '#2c2930', [[-.17, .02], [-.08, -.2, .14, -.4], [.24, -.16, .2, .12], [.02, -.02, -.17, .02]]);
+      shape(c, '#f2a3b3', [[-.07, -.04], [0, -.16, .11, -.28], [.16, -.12, .13, .02], [.03, -.05, -.07, -.04]]);
+    });
+    whiskers(c, L, 'rgba(255,255,255,.92)');
+    snout(c, L.nose, .075, .055, '#f08aa0');
+  },
+  bunny(c, L) {
+    sides(c, [L.top.x - .17, L.top.x + .17], L.top.y + .04, () => {
+      c.rotate(.14);
+      shape(c, '#f4f0f1', [[-.11, .04], [-.2, -.5, 0, -.8], [.2, -.5, .11, .04], [0, .08, -.11, .04]], '#d9d0d4', .01);
+      shape(c, '#f5b3c2', [[-.05, -.06], [-.1, -.46, 0, -.67], [.1, -.46, .05, -.06], [0, -.03, -.05, -.06]]);
+    });
+    whiskers(c, L, 'rgba(255,255,255,.92)');
+    snout(c, L.nose, .07, .05, '#f08aa0');
+    shape(c, '#fff', [[L.lip.x - .07, L.lip.y], [L.lip.x + .07, L.lip.y], [L.lip.x + .06, L.lip.y + .12], [L.lip.x - .06, L.lip.y + .12]], '#cfc8cc', .008);
+    c.beginPath(); c.moveTo(L.lip.x, L.lip.y); c.lineTo(L.lip.x, L.lip.y + .12); c.stroke();
+  },
+  koala(c, L) {
+    sides(c, [L.top.x - .46, L.top.x + .46], L.top.y + .04, () => {
+      for (let i = 0; i < 11; i++) { const a = -2.5 + i * .33; ell(c, Math.cos(a) * .2, Math.sin(a) * .2, .085, .06, '#8f9096', a); }
+      ell(c, 0, 0, .23, .23, '#9b9ca2'); ell(c, .015, .02, .14, .15, '#e3c6cb');
+    });
+    const n = L.nose; ell(c, n.x, n.y - .035, .105, .155, '#26252a'); ell(c, n.x - .035, n.y - .11, .028, .04, 'rgba(255,255,255,.38)', .3);
+  },
+  crown(c, L) {
+    const x = L.top.x, y = L.top.y - .02, w = .44, h = .42;
+    const g = c.createLinearGradient(x - w, 0, x + w, 0);
+    g.addColorStop(0, '#d9980f'); g.addColorStop(.35, '#ffe27a'); g.addColorStop(.6, '#ffc933'); g.addColorStop(1, '#c98508');
+    shape(c, g, [[x - w, y], [x - w * 1.1, y - h * .8], [x - w * .52, y - h * .42], [x, y - h * 1.1], [x + w * .52, y - h * .42], [x + w * 1.1, y - h * .8], [x + w, y], [x, y + .09, x - w, y]], '#a86f06', .012);
+    c.strokeStyle = 'rgba(168,111,6,.7)'; c.lineWidth = .012; c.beginPath(); c.moveTo(x - w * 1.01, y - .1); c.quadraticCurveTo(x, y - .01, x + w * 1.01, y - .1); c.stroke();
+    for (const [dx, dy] of [[-1.1, .8], [0, 1.1], [1.1, .8]]) ell(c, x + dx * w, y - dy * h, .035, .035, '#fff0b8');
+    ell(c, x, y - .13, .042, .05, '#e5314a'); ell(c, x - w * .52, y - .15, .032, .038, '#3487e0'); ell(c, x + w * .52, y - .15, .032, .038, '#3487e0');
+  },
+  mustache(c, L) {
+    const { x, y } = L.stache;
+    sides(c, [x, x], y, () => shape(c, '#2a1a12', [[0, -.045], [.1, -.085, .19, -.005], [.27, .055, .36, -.05], [.36, .1, .2, .1], [.08, .1, 0, .035]]));
+  },
+  hearteyes(c, L) {
+    const s = .32 * (1 + .06 * Math.sin(performance.now() / 160));
+    heart(c, L.eyeL.x, L.eyeL.y, s, '#ff2850'); heart(c, L.eyeR.x, L.eyeR.y, s, '#ff2850');
+  },
+  flowers(c, L) {
+    const col = ['#ff6fa5', '#fff4f7', '#ef476f', '#ffb347', '#ef476f', '#fff4f7', '#ff6fa5'];
+    for (let i = 0; i < 7; i++) { const t = i / 6 * 2 - 1; ell(c, L.top.x + t * .5 + .05, L.top.y + .16 * t * t + .05, .1, .04, '#4c9a56', t + .7); }
+    col.forEach((color, i) => {
+      const t = i / 6 * 2 - 1, x = L.top.x + t * .47, y = L.top.y - .03 + .19 * t * t, r = i % 2 ? .085 : .115;
+      for (let a = 0; a < 6; a++) { const g = a * Math.PI / 3 + i; ell(c, x + Math.cos(g) * r * .62, y + Math.sin(g) * r * .62, r * .52, r * .36, color, g); }
+      ell(c, x, y, r * .32, r * .32, '#ffd23f');
+    });
+  }
+};
+
+/* =====================================================================
+   6. STICKERS ANIMÉS (positions de 0 à 1, vitesse par seconde)
+   ===================================================================== */
+const STICKERS = [
+  { id: 'none', name: 'Aucun', icon: '🚫' }, { id: 'floathearts', name: 'Cœurs', icon: '❤️' },
+  { id: 'sparkles', name: 'Étincelles', icon: '✨' }, { id: 'confetti', name: 'Confettis', icon: '🎉' },
+  { id: 'snow', name: 'Neige', icon: '❄️' }, { id: 'bubbles', name: 'Bulles', icon: '🫧' }
+];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const SPAWN = {
+  floathearts: { rate: 7, make: () => ({ x: rnd(0, 1), y: 1.05, vx: 0, vy: rnd(-.32, -.18), sway: rnd(.01, .03), size: rnd(.05, .1), max: rnd(3, 4.5) }) },
+  sparkles: { rate: 12, make: () => ({ x: rnd(0, 1), y: rnd(0, 1), vx: 0, vy: -.02, sway: 0, size: rnd(.04, .1), max: rnd(.6, 1.3), twinkle: true }) },
+  confetti: { rate: 26, make: () => ({ x: rnd(0, 1), y: -.04, vx: rnd(-.04, .04), vy: rnd(.2, .42), sway: rnd(.01, .03), size: rnd(.02, .035), max: 5, rot: rnd(-6, 6), color: ['#ff3040', '#ffd23f', '#3fc1ff', '#5fe08a', '#c77dff'][Math.random() * 5 | 0] }) },
+  snow: { rate: 22, make: () => ({ x: rnd(0, 1), y: -.03, vx: rnd(-.02, .02), vy: rnd(.09, .22), sway: rnd(.01, .04), size: rnd(.008, .022), max: 10, dot: true }) },
+  bubbles: { rate: 5, make: () => ({ x: rnd(0, 1), y: 1.06, vx: 0, vy: rnd(-.2, -.1), sway: rnd(.01, .04), size: rnd(.05, .13), max: rnd(5, 8), bubble: true }) }
+};
+let particles = [], spawnDebt = 0;
+const sprites = {};
+function sprite(emoji) {              // l'emoji n'est dessiné qu'une fois, puis recopié
+  if (!sprites[emoji]) {
+    const s = newCanvas(128, 128), c = s.getContext('2d');
+    c.font = '100px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(emoji, 64, 70);
+    sprites[emoji] = s;
+  }
+  return sprites[emoji];
+}
+function stepParticles(dt) {
+  const sp = SPAWN[S.sticker];
+  if (sp) {
+    spawnDebt += sp.rate * dt;
+    while (spawnDebt >= 1) { spawnDebt--; particles.push({ ...sp.make(), kind: S.sticker, life: 0, phase: rnd(0, 6.3) }); }
+  }
+  for (const p of particles) { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  particles = particles.filter((p) => p.life < p.max && p.y < 1.1 && p.y > -.15);
+}
+function drawParticles(c) {
+  for (const p of particles) {
+    const f = p.life / p.max, s = p.size * Math.min(W, H);
+    const x = (p.x + Math.sin(p.life * 2 + p.phase) * p.sway) * W, y = p.y * H;
+    c.globalAlpha = p.twinkle ? Math.sin(f * Math.PI) : Math.min(1, (1 - f) * 2.5, p.life * 6);
+    if (p.dot) ell(c, x, y, s, s, 'rgba(255,255,255,.9)');
+    else if (p.color) {
+      c.save(); c.translate(x, y); c.rotate(p.phase + p.life * p.rot); c.scale(1, Math.cos(p.life * 5 + p.phase));
+      c.fillStyle = p.color; c.fillRect(-s / 2, -s / 3, s, s * .66); c.restore();
+    } else if (p.bubble) {
+      ell(c, x, y, s / 2, s / 2, 'rgba(190,225,255,.14)');
+      c.strokeStyle = 'rgba(225,240,255,.75)'; c.lineWidth = s * .035; c.stroke();
+      ell(c, x - s * .17, y - s * .2, s * .09, s * .05, 'rgba(255,255,255,.85)', -.7);
+    } else c.drawImage(sprite(p.kind === 'sparkles' ? '✨' : '❤️'), x - s / 2, y - s / 2, s, s);
+  }
+  c.globalAlpha = 1;
+}
+
+/* =====================================================================
+   7. TEXTE
+   ===================================================================== */
+let textBox = null;
+function drawText(c, flipped) {
+  if (!S.text.trim()) { textBox = null; return; }
+  const size = S.textSize / 100 * Math.min(W, H) * 1.25;
+  c.font = `800 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const lines = [];
+  for (const para of S.text.split('\n')) {
+    let cur = '';
+    for (const word of para.split(' ')) {
+      const test = cur ? cur + ' ' + word : word;
+      if (cur && c.measureText(test).width > W * .9) { lines.push(cur); cur = word; } else cur = test;
+    }
+    lines.push(cur);
+  }
+  const lh = size * 1.18, x = (flipped ? 1 - S.textX : S.textX) * W, y0 = S.textY * H - (lines.length - 1) * lh / 2;
+  let wide = 0;
+  c.strokeStyle = S.textColor === '#111111' ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.65)';
+  c.lineWidth = size * .14; c.fillStyle = S.textColor;
+  lines.forEach((l, i) => { c.strokeText(l, x, y0 + i * lh, W * .96); c.fillText(l, x, y0 + i * lh, W * .96); wide = Math.max(wide, c.measureText(l).width); });
+  if (!flipped) textBox = { w: Math.max(wide, 60) / W, h: lines.length * lh / H };
+}
+
+/* =====================================================================
+   8. ASSEMBLAGE ET BOUCLE D'AFFICHAGE
+   ===================================================================== */
+const kal = newCanvas(), kctx = kal.getContext('2d');
+function scene(c) {
+  c.drawImage(glCanvas, 0, 0, W, H);
+  if (comparing) return;
+  if (S.mask !== 'none') drawMask(c);
+  drawParticles(c);
+}
+/* Compose l'image finale ; flip = sens miroir. Le texte reste toujours lisible. */
+function compose(c, flip) {
+  const k = comparing ? 0 : styleById[S.style].kaleido;
+  c.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? W : 0, 0);
+  if (k) {
+    if (kal.width !== W || kal.height !== H) { kal.width = W; kal.height = H; }
+    scene(kctx);
+    kaleido(c, kal, k, W, H);
+  } else scene(c);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (!comparing) drawText(c, flip !== mirrored);
+}
+function kaleido(c, img, k, w, h) {
+  const iw = img.width, ih = img.height;
+  c.save();
+  if (k === 2) {
+    c.drawImage(img, 0, 0, iw / 2, ih, 0, 0, w / 2, h);
+    c.translate(w, 0); c.scale(-1, 1);
+    c.drawImage(img, 0, 0, iw / 2, ih, 0, 0, w / 2, h);
+  } else {
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      c.save(); c.translate(sx < 0 ? w : 0, sy < 0 ? h : 0); c.scale(sx, sy);
+      c.drawImage(img, 0, 0, w / 2, h / 2); c.restore();
+    }
+  }
+  c.restore();
+}
+const amountOf = (id) => (S.amounts[id] ?? 100) / 100;
+function renderAll() {
+  if (!gl) return false;
+  prepareBase();
+  drawThumb();
+  const st = comparing ? styleById.normal : styleById[S.style];
+  drawStyle(st, amountOf(st.id));
+  compose(vctx, mirrored);
+  if (recording && recording.canvas === out) compose(octx, false);
+  return true;
+}
+
+let newFrame = false, lastRender = 0, lastTick = 0;
+const hasVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+function onVideoFrame() { newFrame = true; video.requestVideoFrameCallback(onVideoFrame); }
+if (hasVFC) video.requestVideoFrameCallback(onVideoFrame);
+
+const perf = { n: 0, since: 0, fps: 0, calmUntil: 0 };
+function loop(now) {
+  requestAnimationFrame(loop);
+  if ($('review').open || video.readyState < 2 || !video.videoWidth) return;
+  // Inutile de redessiner plus vite que la caméra (écrans 60 ou 120 Hz).
+  const gap = now - lastRender;
+  if (hasVFC ? !(newFrame && gap > 12) && gap < 40 : gap < 30) return;
+  newFrame = false; lastRender = now;
+  const dt = clamp((now - lastTick) / 1000, 0, .1); lastTick = now;
+  stepParticles(dt);
+  try { renderAll(); } catch (e) { if (!loop.warned) { loop.warned = true; console.error(e); toast('Un effet a échoué : ' + e.message, 5000); } }
+  runAI(now);
+  watchSpeed(now);
+}
+/* Mesure la fluidité ; si la machine peine, baisse la définition (jamais en filmant) */
+let quality = 0;
+const QUALITY = [1080, 720, 540];
+let cameraMax = Infinity;     // plus petit côté que la caméra sait fournir
+const wantedSide = () => Math.min(cameraMax, S.size === 'auto' ? QUALITY[quality] : Number(S.size));
+function watchSpeed(now) {
+  if (!perf.since || now - perf.since > 4000) { perf.since = now; perf.n = 0; }
+  perf.n++;
+  if (now - perf.since < 1500) return;
+  perf.fps = Math.round(perf.n * 1000 / (now - perf.since));
+  perf.since = now; perf.n = 0;
+  if (!$('info').closest('.page').hidden) showInfo();
+  const loading = AI.face.state === 'loading' || AI.body.state === 'loading';
+  if (loading || recording || countdown) { perf.calmUntil = now + 3000; return; }
+  if (now > perf.calmUntil && S.size === 'auto' && perf.fps < 21 && quality < QUALITY.length - 1) { quality++; perf.calmUntil = now + 5000; applyFormat(); }
+}
+function showInfo() {
+  $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde. Caméra : ${video.videoWidth} × ${video.videoHeight}.`;
+}
+
+function applyFormat() {
+  const auto = S.format === 'auto';
+  const [x, y] = auto ? [video.videoWidth || 16, video.videoHeight || 9] : S.format.split(':').map(Number), side = wantedSide();
+  // Plus large que 16:9 : on garde la largeur de la caméra et on réduit la hauteur.
+  const k = x / y > 1.8 ? (side * 16 / 9) / x : side / Math.min(x, y);
+  W = Math.round(x * k / 4) * 4; H = Math.round(y * k / 4) * 4;
+  for (const c of [view, out]) { c.width = W; c.height = H; }
+  sizeTargets(); maskReady = false; face = null;
+  layout();
+}
+function layout() {
+  const a = $('area').getBoundingClientRect(), k = Math.min(a.width / W, a.height / H);
+  document.body.classList.toggle('tall', H / W > 1.6);
+  $('stage').style.width = Math.floor(W * k) + 'px';
+  $('stage').style.height = Math.floor(H * k) + 'px';
+}
+/* Format « Caméra » : on suit la caméra si elle change ou si le téléphone pivote (jamais en filmant) */
+let cameraShape = '';
+function followCamera() {
+  const shape = video.videoWidth + 'x' + video.videoHeight;
+  if (S.format !== 'auto' || recording || !video.videoWidth || shape === cameraShape) return;
+  cameraShape = shape;
+  applyFormat();
+}
+for (const ev of ['loadedmetadata', 'resize']) video.addEventListener(ev, followCamera);
+new ResizeObserver(layout).observe($('area'));
+
+/* =====================================================================
+   9. CAMÉRA
+   ===================================================================== */
+let stream = null, cameraRun = 0, facing = 'user', deviceId = null, cameras = [];
+async function startCamera() {
+  const run = ++cameraRun;
+  $('error').hidden = true;
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  toast('Démarrage de la caméra…', 0);
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error(), { name: 'Insecure' });
+    const side = S.size === 'auto' ? 1080 : Number(S.size);
+    const want = { width: { ideal: side * 16 / 9 }, height: { ideal: side }, frameRate: { ideal: 30 }, ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: facing }) };
+    let s, noMic = false;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: want, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) {                       // micro refusé ou absent : on garde au moins l'image
+      s = await navigator.mediaDevices.getUserMedia({ video: want }); noMic = true;
+    }
+    if (run !== cameraRun) { s.getTracks().forEach((t) => t.stop()); return; }
+    stream = s;
+    const track = s.getVideoTracks()[0];
+    mirrored = (track.getSettings().facingMode || facing) !== 'environment';
+    track.addEventListener('ended', () => { if (stream === s) { stopRecording(); if (!document.hidden) showError('La caméra a été coupée.'); } });
+    const cap = track.getCapabilities ? track.getCapabilities() : {};
+    cameraMax = cap.width && cap.height ? Math.min(cap.width.max, cap.height.max) || Infinity : Infinity;
+    applyMic(); lockChips();
+    face = null; maskReady = false; cameraShape = '';
+    video.srcObject = s;
+    await video.play();
+    applyFormat(); keepAwake();
+    toast(noMic ? 'Micro indisponible : les vidéos seront sans son.' : '', 4000);
+    cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  } catch (e) {
+    if (run !== cameraRun) return;
+    showError({
+      NotAllowedError: "L'accès à la caméra est refusé. Dans l'app Réglages de l'iPhone, cherche Safari, ouvre Appareil photo et choisis Autoriser, puis réessaie.",
+      NotFoundError: 'Aucune caméra détectée.',
+      NotReadableError: 'La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie.',
+      Insecure: 'Le navigateur bloque la caméra sur cette adresse. La page doit être ouverte en HTTPS.'
+    }[e.name] || `La caméra n'a pas démarré (${e.message || e.name}).`);
+  }
+}
+function showError(msg) { toast(''); $('errorText').textContent = msg; $('error').hidden = false; }
+function applyMic() { if (stream) stream.getAudioTracks().forEach((t) => { t.enabled = S.mic === '1'; }); }
+$('retry').addEventListener('click', startCamera);
+$('flipBtn').addEventListener('click', async () => {
+  if (cameras.length < 2) return toast('Une seule caméra détectée sur cet appareil.');
+  if (matchMedia('(pointer: coarse)').matches) { facing = facing === 'user' ? 'environment' : 'user'; deviceId = null; }
+  else {
+    const cur = stream && stream.getVideoTracks()[0].getSettings().deviceId;
+    deviceId = cameras[(cameras.findIndex((d) => d.deviceId === cur) + 1) % cameras.length].deviceId;
+  }
+  await startCamera();
+});
+
+/* =====================================================================
+   10. PHOTO ET VIDÉO
+   ===================================================================== */
+const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}m${z(d.getSeconds())}`; };
+const savedFlip = () => mirrored && S.mirror === '1';
+
+function takePhoto() {
+  if (recording || countdown) return;
+  if (!gl || !stream || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
+  const c = newCanvas(W, H);
+  prepareBase();
+  drawStyle(styleById[S.style], amountOf(S.style));
+  compose(c.getContext('2d'), savedFlip());
+  $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
+  c.toBlob((blob) => {
+    if (!blob) return toast("La photo n'a pas pu être créée.");
+    showReview(blob);
+  }, 'image/jpeg', .95);
+}
+$('snapBtn').addEventListener('click', takePhoto);
+
+/* MP4 d'abord (lisible par QuickTime, iPhone, TikTok…), WebM sinon */
+function pickMime() {
+  const safari = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
+  const big = W * H > 1920 * 1088 ? ['video/mp4;codecs=avc1.640033,mp4a.40.2'] : [];
+  const list = [...big, 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', ...(safari ? ['video/mp4'] : []),
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  return list.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+}
+function beginRecording() {
+  if (!stream) return;
+  if (!window.MediaRecorder || !view.captureStream) return toast("Ce navigateur ne sait pas enregistrer de vidéo. Mets-le à jour.", 5000);
+  const canvas = savedFlip() === mirrored ? view : out;
+  recording = { canvas };
+  if (canvas === out) renderAll();
+  try {
+    const cs = canvas.captureStream(30);
+    const mix = new MediaStream([...cs.getVideoTracks(), ...stream.getAudioTracks()]);
+    const mimeType = pickMime();
+    const rec = new MediaRecorder(mix, { ...(mimeType && { mimeType }), videoBitsPerSecond: clamp(W * H * 6, 5e6, 40e6), audioBitsPerSecond: 128e3 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onerror = (e) => { console.error(e); stopRecording(); };
+    rec.onstop = () => {
+      cs.getTracks().forEach((t) => t.stop());
+      endRecordingUI();
+      if (chunks.length) showReview(new Blob(chunks, { type: (rec.mimeType || mimeType || 'video/mp4').split(';')[0] }));
+      else toast("La vidéo est vide, l'enregistrement a échoué.", 5000);
+    };
+    rec.start();
+    Object.assign(recording, { rec, time: 0, last: performance.now() });
+  } catch (e) {
+    console.error(e); endRecordingUI();
+    return toast("L'enregistrement n'a pas démarré : " + e.message, 5000);
+  }
+  $('recBtn').classList.add('on'); $('recBtn').setAttribute('aria-label', 'Arrêter');
+  $('badge').hidden = false; $('timer').textContent = '00:00';
+  $('compare').hidden = true;
+  lockChips();
+  recording.timer = setInterval(() => {
+    const n = performance.now(), r = recording;
+    if (r.rec.state === 'recording') r.time += n - r.last;
+    r.last = n;
+    const s = Math.floor(r.time / 1000);
+    $('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }, 250);
+}
+function stopRecording() { if (recording && recording.rec && recording.rec.state !== 'inactive') recording.rec.stop(); }
+function endRecordingUI() {
+  if (recording) clearInterval(recording.timer);
+  recording = null;
+  $('recBtn').classList.remove('on'); $('recBtn').setAttribute('aria-label', 'Filmer');
+  $('badge').hidden = true; $('compare').hidden = false;
+  lockChips();
+  followCamera();
+}
+/* Changer de caméra, de format ou de sens casserait la vidéo en cours */
+function lockChips() {
+  const on = !!recording;
+  $('flipBtn').disabled = $('snapBtn').disabled = on;
+  document.querySelectorAll('[data-opt=format] .chip, [data-opt=mirror] .chip').forEach((b) => { b.disabled = on; });
+  document.querySelectorAll('[data-opt=size] .chip').forEach((b) => {
+    const tooBig = Number(b.dataset.v) > cameraMax;
+    b.disabled = on || tooBig;
+    b.title = tooBig ? 'Ta caméra ne fournit pas cette définition' : '';
+  });
+}
+function toggleRecording() {
+  if (recording) return stopRecording();
+  if (countdown) { clearTimeout(countdown); countdown = 0; $('count').hidden = true; return; }   // annuler
+  if (!stream || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
+  let n = Number(S.delay);
+  if (!n) return beginRecording();
+  $('count').hidden = false;
+  const tick = () => {
+    if (n < 0) { countdown = 0; $('count').hidden = true; return beginRecording(); }
+    $('count').textContent = n || 'GO !';
+    countdown = setTimeout(tick, n ? 1000 : 450);
+    n--;
+  };
+  tick();
+}
+$('recBtn').addEventListener('click', toggleRecording);
+/* L'iPhone coupe la caméra dès qu'on quitte l'appli : on termine la vidéo pour ne rien perdre,
+   puis on relance la caméra au retour si le système ne l'a pas fait. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (countdown) toggleRecording(); stopRecording(); return; }
+  keepAwake();
+  setTimeout(() => {
+    if (document.hidden || !stream || $('review').open) return;
+    reviveCamera();
+  }, 800);
+});
+function reviveCamera() {
+  const t = stream && stream.getVideoTracks()[0];
+  if (!t || t.readyState === 'ended' || t.muted) startCamera();
+  else if (video.paused) video.play().catch(startCamera);
+}
+/* L'écran ne s'éteint pas pendant qu'on se filme */
+let awake = null;
+async function keepAwake() {
+  if (!navigator.wakeLock || document.hidden || (awake && !awake.released)) return;
+  try { awake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+window.addEventListener('beforeunload', (e) => { if (recording || ($('review').open && !reviewed)) { e.preventDefault(); e.returnValue = ''; } });
+
+let reviewUrl = '', reviewFile = null, reviewed = false;
+function showReview(blob) {
+  const photo = blob.type.startsWith('image/');
+  const name = photo ? `photo-${stamp()}.jpg` : `video-${stamp()}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+  reviewUrl = URL.createObjectURL(blob); reviewed = false;
+  reviewFile = new File([blob], name, { type: blob.type });
+  const share = !!(navigator.canShare && navigator.canShare({ files: [reviewFile] }));
+  $('reviewTitle').textContent = photo ? 'Ta photo est prête' : 'Ta vidéo est prête';
+  $('reviewImg').hidden = !photo; $('reviewVideo').hidden = photo;
+  $(photo ? 'reviewImg' : 'reviewVideo').src = reviewUrl;
+  $('saveBtn').href = reviewUrl; $('saveBtn').download = name;
+  $('shareBtn').hidden = !share; $('saveBtn').hidden = share;
+  $('saveHelp').textContent = share ? `Pour la retrouver dans Photos, touche « Enregistrer ${photo ? "l'image" : 'la vidéo'} » dans le menu qui s'ouvre.` : '';
+  $('closeBtn').textContent = 'Supprimer';
+  $('review').showModal();
+  if (!photo) $('reviewVideo').play().catch(() => {});
+}
+function closeReview() {
+  const url = reviewUrl;
+  $('reviewVideo').pause(); $('reviewVideo').removeAttribute('src'); $('reviewVideo').load();
+  $('reviewImg').removeAttribute('src');
+  $('review').close(); reviewFile = null;
+  reviveCamera();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const markSaved = () => { reviewed = true; $('closeBtn').textContent = 'Fermer'; };
+$('saveBtn').addEventListener('click', markSaved);
+$('shareBtn').addEventListener('click', () => navigator.share({ files: [reviewFile] }).then(markSaved, (e) => {
+  if (e.name === 'AbortError') return;          // menu refermé sans rien choisir
+  $('saveBtn').hidden = false; $('saveHelp').textContent = "Le menu de partage n'a pas répondu. Utilise « Télécharger » : le fichier ira dans l'app Fichiers.";
+}));
+$('closeBtn').addEventListener('click', closeReview);
+$('redoBtn').addEventListener('click', () => { const photo = !$('reviewImg').hidden; closeReview(); if (!photo) toggleRecording(); });
+$('review').addEventListener('cancel', (e) => { if (!reviewed) e.preventDefault(); else { e.preventDefault(); closeReview(); } });
+
+/* =====================================================================
+   11. INTERFACE
+   ===================================================================== */
+function buildGrid(el, items, key, onPick) {
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.className = 'card'; b.dataset.id = it.id;
+    const pic = document.createElement('span');
+    pic.className = 'pic';
+    if (it.icon) pic.textContent = it.icon;
+    else { it.thumb = newCanvas(148, 184); pic.append(it.thumb); }
+    b.append(pic, it.name);
+    b.addEventListener('click', () => { onPick && onPick(it) === false || pick(key, it.id); });
+    el.append(b);
+  }
+}
+function pick(key, id) {
+  S[key] = id; save(); refresh();
+  // Un modèle en échec est retenté quand on choisit de nouveau l'effet.
+  for (const ai of [AI.face, AI.body]) if (ai.state === 'failed') ai.state = undefined;
+}
+function press(root, test) { root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(test(b)))); }
+function refresh() {
+  press($('styleGrid'), (b) => b.dataset.id === S.style);
+  press($('maskGrid'), (b) => b.dataset.id === S.mask);
+  press($('bgGrid'), (b) => b.dataset.id === S.bg);
+  press($('stickerGrid'), (b) => b.dataset.id === S.sticker);
+  press($('textColors'), (b) => b.dataset.color === S.textColor);
+  document.querySelectorAll('[data-opt]').forEach((row) => press(row, (b) => b.dataset.v === S[row.dataset.opt]));
+  $('timerTag').textContent = S.delay; $('timerTag').hidden = S.delay === '0';
+  $('amount').disabled = !!styleById[S.style].fixed;
+  $('amountRow').style.opacity = $('amount').disabled ? .35 : 1;
+  const a = Math.round(amountOf(S.style) * 100);
+  $('amount').value = a; $('amountOut').textContent = a + ' %';
+}
+buildGrid($('styleGrid'), STYLES, 'style');
+buildGrid($('maskGrid'), MASKS, 'mask', (m) => { if (m.id === 'dog' && S.mask !== 'dog') setTimeout(() => S.mask === 'dog' && AI.face.state === 'ready' && toast('Ouvre la bouche pour tirer la langue !', 3500), 900); });
+buildGrid($('bgGrid'), BGS, 'bg', (b) => { if (b.id === 'image') { $('bgFile').click(); return !!bgImage; } });
+buildGrid($('stickerGrid'), STICKERS, 'sticker');
+$('bgFile').addEventListener('change', () => {
+  const f = $('bgFile').files[0]; $('bgFile').value = '';
+  if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    bgImage = newCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    bgImage.getContext('2d').drawImage(img, 0, 0, bgImage.width, bgImage.height);
+    if (gl) upload(T.image, bgImage);
+    URL.revokeObjectURL(url); pick('bg', 'image');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast("Cette image n'a pas pu être ouverte."); };
+  img.src = url;
+});
+for (const color of ['#ffffff', '#111111', '#ff3040', '#ffd23f', '#5fe08a', '#3fc1ff', '#ff7ac0']) {
+  const b = document.createElement('button');
+  b.className = 'swatch'; b.dataset.color = color; b.style.background = color;
+  b.setAttribute('aria-label', 'Couleur ' + color);
+  b.addEventListener('click', () => pick('textColor', color));
+  $('textColors').append(b);
+}
+$('amount').addEventListener('input', () => { S.amounts[S.style] = Number($('amount').value); $('amountOut').textContent = $('amount').value + ' %'; save(); });
+$('textInput').value = S.text; $('textSize').value = S.textSize;
+$('textInput').addEventListener('input', () => { S.text = $('textInput').value; save(); });
+$('textSize').addEventListener('input', () => { S.textSize = Number($('textSize').value); save(); });
+document.querySelectorAll('[data-opt] .chip').forEach((b) => b.addEventListener('click', () => {
+  const key = b.closest('[data-opt]').dataset.opt;
+  if (S[key] === b.dataset.v) return;
+  pick(key, b.dataset.v);
+  if (key === 'format') applyFormat();
+  if (key === 'size') { quality = 0; startCamera(); }
+  if (key === 'mic') applyMic();
+}));
+function openTab(name) {
+  document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  document.querySelectorAll('.page').forEach((p) => { p.hidden = p.dataset.page !== name; });
+  if (name === 'settings') showInfo();
+}
+$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) openTab(t.dataset.tab); });
+
+/* Vignettes des styles : un aperçu en direct, rafraîchi à tour de rôle */
+let thumbTurn = 0, thumbLast = 0;
+function drawThumb() {
+  const now = performance.now();
+  if (recording || comparing || !S.panel || now - thumbLast < (thumbTurn < STYLES.length ? 30 : 130) || $('styleGrid').parentNode.hidden) return;
+  thumbLast = now;
+  const st = STYLES[thumbTurn++ % STYLES.length], c = st.thumb.getContext('2d');
+  const tw = 148, th = 184, k = Math.max(tw / W, th / H), w = Math.ceil(W * k), h = Math.ceil(H * k);
+  drawStyle(st, 1, w, h);
+  c.setTransform(mirrored ? -1 : 1, 0, 0, 1, mirrored ? tw : 0, 0);
+  if (st.kaleido) {
+    const t = newCanvas(tw, th); t.getContext('2d').drawImage(glCanvas, 0, H - h + (h - th) / 2, tw, th, 0, 0, tw, th);
+    kaleido(c, t, st.kaleido, tw, th);
+  } else c.drawImage(glCanvas, (w - tw) / 2, H - h + (h - th) / 2, tw, th, 0, 0, tw, th);
+}
+
+/* Volet des effets et compte à rebours */
+function setPanel(open) {
+  S.panel = open; save();
+  document.body.classList.toggle('wide', !open);
+  $('panelBtn').setAttribute('aria-expanded', String(open));
+}
+$('panelBtn').addEventListener('click', () => setPanel(!S.panel));
+$('timerBtn').addEventListener('click', () => {
+  const steps = ['0', '3', '10'];
+  pick('delay', steps[(steps.indexOf(S.delay) + 1) % steps.length]);
+  toast(S.delay === '0' ? 'Sans compte à rebours' : `Compte à rebours : ${S.delay} secondes`);
+});
+
+/* Voir sans effet : tant que le bouton est maintenu */
+const setCompare = (on) => { comparing = on && !recording; };
+$('compare').addEventListener('pointerdown', (e) => { $('compare').setPointerCapture(e.pointerId); setCompare(true); });
+for (const ev of ['pointerup', 'pointercancel', 'blur']) $('compare').addEventListener(ev, () => setCompare(false));
+$('compare').addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* Déplacer le texte à la souris ou au doigt */
+let drag = null;
+const at = (e) => { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+const overText = (p) => textBox && Math.abs(p.x - S.textX) < textBox.w / 2 + .04 && Math.abs(p.y - S.textY) < textBox.h / 2 + .03;
+view.addEventListener('pointerdown', (e) => { const p = at(e); if (overText(p)) { drag = { x: S.textX - p.x, y: S.textY - p.y }; view.setPointerCapture(e.pointerId); } });
+view.addEventListener('pointermove', (e) => {
+  const p = at(e);
+  view.style.cursor = drag ? 'grabbing' : overText(p) ? 'grab' : '';
+  if (drag) { S.textX = clamp(p.x + drag.x, .03, .97); S.textY = clamp(p.y + drag.y, .03, .97); save(); }
+});
+for (const ev of ['pointerup', 'pointercancel']) view.addEventListener(ev, () => { drag = null; });
+
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || $('review').open || e.target.closest('input, textarea')) return;
+  if (e.code === 'Space') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); toggleRecording(); }
+  else if (e.key.toLowerCase() === 'p') takePhoto();
+  else if (e.key.toLowerCase() === 'e') setPanel(!S.panel);
+});
+document.addEventListener('keyup', (e) => { if (e.code === 'Space' && !e.target.closest('input, textarea') && !$('review').open) e.preventDefault(); });
+
+/* =====================================================================
+   12. IPHONE : clavier, zoom involontaire, installation, hors connexion
+   ===================================================================== */
+if (window.visualViewport) {
+  const fit = () => {
+    const vv = window.visualViewport, typing = document.activeElement === $('textInput') && innerHeight - vv.height > 120;
+    document.body.classList.toggle('typing', typing);
+    document.body.style.height = typing ? vv.height + 'px' : '';
+    document.body.style.top = typing ? vv.offsetTop + 'px' : '';
+  };
+  for (const ev of ['resize', 'scroll']) window.visualViewport.addEventListener(ev, fit);
+  $('textInput').addEventListener('blur', () => setTimeout(fit, 50));
+}
+view.addEventListener('pointerdown', () => $('textInput').blur());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let hintSeen = false;
+try { hintSeen = localStorage.getItem('live-edit-install') === '1'; } catch (e) {}
+$('install').hidden = installed || hintSeen || !/iPhone|iPad|iPod/.test(navigator.userAgent);
+$('installClose').addEventListener('click', () => {
+  $('install').hidden = true;
+  try { localStorage.setItem('live-edit-install', '1'); } catch (e) {}
+});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.error);
+
+/* =====================================================================
+   13. DÉMARRAGE
+   ===================================================================== */
+if (!styleById[S.style]) S.style = 'normal';
+if (!MASK_ART[S.mask]) S.mask = 'none';
+if (!SPAWN[S.sticker]) S.sticker = 'none';
+if (!bgById[S.bg] || S.bg === 'image') S.bg = 'none';   // l'image perso n'est pas mémorisée
+refresh(); openTab('style'); setPanel(S.panel);
+applyFormat();
+if (initGL()) { requestAnimationFrame(loop); startCamera(); }
+else showError("Ce navigateur n'a pas l'accélération graphique (WebGL), nécessaire pour les effets.");
+</script>
+</body>
+</html>
