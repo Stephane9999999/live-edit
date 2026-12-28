@@ -104,6 +104,42 @@
   .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff; }
   .note { color: var(--dim); font-size: 13px; margin: 8px 3px; }
 
+  .stage-area { overflow: hidden; place-content: center; }
+  .badge { left: calc(12px + var(--cx, 0px)); top: calc(12px + var(--cy, 0px)); }
+  .compare { right: calc(10px + var(--cx, 0px)); }
+  .compare { top: calc(10px + var(--cy, 0px)); }
+  /* ---- Mains libres ---- */
+  .mode { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; margin-bottom: 10px; text-align: left; border-radius: 16px; background: var(--raise); box-shadow: inset 0 0 0 2px transparent; }
+  .mode[aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
+  .mode:disabled { opacity: .5; cursor: default; }
+  .mode b { display: block; font-size: 16px; }
+  .mode small { display: block; color: var(--dim); font-size: 13px; }
+  .mode > span:first-child { font-size: 30px; }
+  .mode > span:nth-child(2) { flex: 1; }
+  .switch { flex: 0 0 auto; width: 46px; height: 28px; border-radius: 14px; background: #4b4754; position: relative; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  [aria-pressed=true] > .switch { background: #30c552; }
+  [aria-pressed=true] > .switch::after { transform: translateX(18px); }
+  .gesture { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border-radius: 12px; text-align: left; }
+  .gesture:hover { background: var(--raise); }
+  .gesture span { font-size: 26px; width: 34px; text-align: center; }
+  .gesture small { display: block; color: var(--dim); font-size: 13px; }
+  .find { display: flex; gap: 8px; } .find .btn { flex: 0 0 auto; } .find .field { min-width: 0; }
+  #lyrPlayer h3 { margin: 6px 3px 0; font-size: 16px; }
+  .hit { display: block; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 6px; border-radius: 12px; background: var(--raise); }
+  .hit small { display: block; color: var(--dim); font-size: 13px; }
+  .lines { max-height: 300px; overflow-y: auto; margin: 6px 0 12px; border-radius: 12px; background: var(--raise); padding: 6px; }
+  .lines button { display: block; width: 100%; text-align: left; padding: 6px 9px; border-radius: 8px; color: var(--dim); }
+  .lines button.on { color: #111; background: #fff; font-weight: 600; }
+  details { margin: 10px 3px; } summary { cursor: pointer; color: var(--dim); } details .field { margin: 8px 0; }
+  .hud { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); background: rgba(0,0,0,.6); padding: 6px 13px; border-radius: 20px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+  .hud i { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: #30c552; }
+  .hud i.off { background: #8b8695; }
+  .hud span { overflow: hidden; text-overflow: ellipsis; }
+  .pop { position: absolute; left: 50%; top: 90px; transform: translateX(-50%); font-size: 76px; line-height: 1.1; pointer-events: none; opacity: 0; }
+  .pop.on { animation: pop 1.1s ease-out; }
+  @keyframes pop { 0% { opacity: 0; } 12% { opacity: 1; } 65% { opacity: 1; } }
+
   /* ---- Relecture ---- */
   dialog { border: 0; padding: 18px; border-radius: 20px; background: var(--panel); color: var(--text); max-width: min(94vw, 760px); max-height: 94vh; }
   dialog::backdrop { background: rgba(0,0,0,.75); }
@@ -119,7 +155,8 @@
     .stage-area { margin: 18px 18px 0; }
     .bar { grid-row: 2; padding: 14px; }
     .panel { grid-column: 2; grid-row: 1 / 3; border-radius: 0; display: flex; flex-direction: column; min-height: 0; }
-    .tabs { padding: 16px 12px 0; }
+    .tabs { padding: 16px 12px 0; gap: 0; flex-wrap: wrap; }
+    .tab { padding: 8px 6px; }
     .page { height: auto; flex: 1; min-height: 0; padding: 16px; }
     .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; align-items: start; overflow: visible; }
     .card, .card .pic { width: 100%; }
@@ -129,9 +166,9 @@
   body.wide { display: block; background: #000; }
   body.wide .panel { display: none; }
   body.wide .stage-area { position: absolute; inset: 0; margin: 0; }
-  body.wide.tall .stage-area { place-items: start center; }   /* l'image monte sous l'heure, les boutons occupent la place libre en bas */
+  body.wide.tall .stage-area { place-items: start center; place-content: start center; }   /* l'image monte sous l'heure, les boutons occupent la place libre en bas */
   body.wide .stage { border-radius: 0; }
-  body.wide .badge, body.wide .compare { margin-top: env(safe-area-inset-top); }
+  body.wide .badge, body.wide .compare, body.wide .hud, body.wide .pop { margin-top: env(safe-area-inset-top); }
   body.wide .bar {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: none;
     padding: 40px 10px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.55));
@@ -153,7 +190,7 @@
     .bar { grid-column: 3; grid-row: 1; flex-direction: column; gap: 12px; padding: 10px calc(10px + env(safe-area-inset-right)) 10px 10px; }
     .round { width: 44px; height: 44px; }
     body.wide { padding-left: 0; }
-    body.wide.tall .stage-area { place-items: center; }
+    body.wide.tall .stage-area { place-items: center; place-content: center; }
     body.wide .bar { left: auto; top: 0; padding: 10px calc(14px + env(safe-area-inset-right)) 10px 30px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.45)); }
     body.wide .compare { right: 24px; }
     body.wide .toast { bottom: 20px; }
@@ -179,6 +216,8 @@
     <canvas id="out"></canvas>
     <canvas id="view"></canvas>
     <div class="badge" id="badge" hidden><i></i><span id="timer">00:00</span></div>
+    <div class="hud" id="hud" hidden><i id="hudDot"></i><span id="hudText"></span></div>
+    <div class="pop" id="pop" aria-hidden="true"></div>
     <button class="compare" id="compare" title="Maintenir pour voir l'image sans effet">Voir sans effet</button>
     <div class="count" id="count" hidden></div>
     <div class="flash" id="flash"></div>
@@ -197,6 +236,8 @@
 
 <section class="panel" id="panel">
   <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="auto">Auto</button>
+    <button class="tab" role="tab" data-tab="lyrics">Paroles</button>
     <button class="tab" role="tab" data-tab="style">Styles</button>
     <button class="tab" role="tab" data-tab="mask">Masques</button>
     <button class="tab" role="tab" data-tab="bg">Fonds</button>
@@ -204,7 +245,35 @@
     <button class="tab" role="tab" data-tab="text">Texte</button>
     <button class="tab" role="tab" data-tab="settings">Réglages</button>
   </div>
-  <div class="page" data-page="style">
+  <div class="page" data-page="auto">
+    <button class="mode" id="musicBtn" aria-pressed="false"><span>🎵</span><span><b>Mode musique</b><small>Les filtres et les zooms suivent la musique</small></span><span class="switch"></span></button>
+    <button class="mode" id="handsBtn" aria-pressed="false"><span>☝️</span><span><b>Mode gestes</b><small>Un signe de la main lance un effet</small></span><span class="switch"></span></button>
+    <button class="mode" id="gunBtn" aria-pressed="false"><span>💥</span><span><b>Mode pistolet</b><small>Mime un tir : l’impact apparaît dans l’image</small></span><span class="switch"></span></button>
+    <div class="set" data-opt="power"><span>Intensité des effets</span><button class="chip" data-v="soft">Doux</button><button class="chip" data-v="mid">Normal</button><button class="chip" data-v="wild">Fou</button></div>
+    <div class="set" data-opt="ghost"><span>Traînée au hasard, en mode musique</span><button class="chip" data-v="oui">Oui</button><button class="chip" data-v="non">Non</button></div>
+    <div id="gestureList"></div>
+    <p class="note">Touche un geste pour essayer son effet. Les modes marchent seuls ou ensemble. Active-les avant de filmer.</p>
+    <p class="note">Le mode musique écoute par le micro. Le plus sûr est de jouer la musique sur un autre appareil, comme une enceinte ou un ordinateur : l’iPhone peut couper ou baisser sa propre musique quand le micro s’ouvre.</p>
+  </div>
+  <div class="page" data-page="lyrics" hidden>
+    <form class="find" id="lyrForm"><input class="field" id="lyrQuery" maxlength="120" placeholder="Titre et artiste" enterkeyhint="search" autocomplete="off" autocorrect="off" aria-label="Titre et artiste"><button class="btn main">Chercher</button></form>
+    <p class="note" id="lyrMsg" role="status">Les paroles viennent de LRCLIB, une base gratuite. Il faut internet.</p>
+    <div id="lyrResults"></div>
+    <div id="lyrPlayer" hidden>
+      <h3 id="lyrTitle"></h3>
+      <div class="actions"><button class="btn main" id="lyrGo"></button><button class="btn" id="lyrWait"></button><button class="btn" id="lyrNext">Phrase suivante →</button></div>
+      <div class="set" id="lyrShift"><span>Décalage</span><button class="chip" id="lyrLate">Plus tard</button><button class="chip" id="lyrEarly">Plus tôt</button></div>
+      <p class="note" id="lyrHelp"></p>
+      <div class="set" data-opt="lyrStyle"><span>Style</span><button class="chip" data-v="kara">Karaoké</button><button class="chip" data-v="mots">Mot à mot</button></div>
+      <div class="set" id="lyrPlaces"><span>Position</span><button class="chip" data-y="20">Haut</button><button class="chip" data-y="50">Centre</button><button class="chip" data-y="80">Bas</button><button class="chip" data-y="100">Tout en bas</button></div>
+      <label class="slider">Plus haut ou plus bas <input type="range" id="lyrY" min="0" max="100"></label>
+      <label class="slider">Taille <input type="range" id="lyrSize" min="40" max="220" step="5"><output id="lyrSizeOut"></output></label>
+      <div class="set" data-opt="lyrFont"><span>Police</span><button class="chip" data-v="net">Nette</button><button class="chip" data-v="affiche">Affiche</button><button class="chip" data-v="ronde">Ronde</button><button class="chip" data-v="feutre">Feutre</button></div>
+      <div class="lines" id="lyrLines"></div>
+    </div>
+    <details><summary>Coller mes propres paroles</summary><textarea class="field" id="lyrPaste" rows="5" placeholder="Une phrase par ligne" aria-label="Mes paroles"></textarea><button class="chip" id="lyrUse">Utiliser ces paroles</button></details>
+  </div>
+  <div class="page" data-page="style" hidden>
     <label class="slider" id="amountRow">Intensité <input type="range" id="amount" min="0" max="100" value="100"><output id="amountOut">100 %</output></label>
     <div class="grid" id="styleGrid"></div>
   </div>
@@ -218,7 +287,7 @@
   <div class="page" data-page="text" hidden>
     <textarea class="field" id="textInput" rows="2" maxlength="120" placeholder="Ton texte…" aria-label="Texte à afficher"></textarea>
     <div class="set" id="textColors"><span>Couleur</span></div>
-    <label class="slider">Taille <input type="range" id="textSize" min="4" max="18" step="0.5"></label>
+    <label class="slider">Taille <input type="range" id="textSize" min="2" max="30" step="0.5"></label>
     <p class="note">Fais glisser le texte sur l'image pour le placer.</p>
   </div>
   <div class="page" data-page="settings" hidden>
@@ -260,12 +329,14 @@ const newCanvas = (w = 1, h = 1) => Object.assign(document.createElement('canvas
    ===================================================================== */
 const DEFAULTS = {
   style: 'normal', amounts: {}, mask: 'none', bg: 'none', sticker: 'none',
-  format: 'auto', size: 'auto', panel: false, mirror: '1', delay: '3', mic: '1',
+  format: 'auto', size: 'auto', panel: false, power: 'mid', lyrStyle: 'kara', lyrY: 80, lyrSize: 100, lyrFont: 'net', ghost: 'oui', mirror: '1', delay: '3', mic: '1',
   text: '', textColor: '#ffffff', textSize: 8, textX: 0.5, textY: 0.82
 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('live-edit') || '{}') }; } catch (e) {}
+if (S.ghost !== 'non') S.ghost = 'oui';
 if (S.version !== 2) { S.version = 2; S.format = 'auto'; }   // l'ancien réglage 9:16 par défaut n'était pas un choix
+if (!['auto', '720', '1080'].includes(S.size)) S.size = 'auto';
 let saveTimer = 0;
 function save() {
   clearTimeout(saveTimer);
@@ -288,6 +359,15 @@ function toast(msg, ms = 2600) {
   clearTimeout(toastTimer);
   if (msg && ms) toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms);
 }
+
+/* Modes mains libres : éteints à chaque ouverture, rien ne tourne sans être choisi */
+const LIVE = { music: false, hands: false, gun: false };
+const watching = () => LIVE.hands || LIVE.gun;                    // la caméra cherche des mains
+const listening = () => LIVE.music || watching();
+let autoStyle = null;         // filtre posé par un mode automatique, par-dessus le style choisi à la main
+const currentStyle = () => styleById[autoStyle || S.style];
+const fx = { zoom: 0, drift: 0, driftTo: 0, driftSpeed: 1, cx: .5, cy: .45, shake: 0, tilt: 0, rgb: 0, glitch: 0, blur: 0, flash: 0, negative: 0, freeze: 0, tiles: 0, tilesUntil: 0, busyUntil: 0, lastFlash: 0, queue: [], moves: [],
+  panX: 0, panY: 0, spin: 0, out: 0, mbX: 0, mbY: 0, wave: 0, slice: 0, trail: 0, trailOn: false, edge: 0, leak: 0, tint: 0, bars: 0, barsTo: 0, dark: 0, bass: 0, sway: 1, swayAt: 1, waveX: .5, waveY: .5, waveAt: -9999, aim: null, tileMode: 'grid', replay: null, replayFace: null };
 
 /* =====================================================================
    2. STYLES : un petit programme par effet, exécuté par la carte graphique
@@ -363,6 +443,21 @@ const STYLES = [
       c=vec3(texture2D(s,u+vec2(q,0.)).r,texture2D(s,u).g,texture2D(s,u-vec2(q,0.)).b);` },
   { id: 'grain', name: 'Grain', code: 'c+=(noise(260.)-.5)*.26;' },
   { id: 'vignette', name: 'Vignette', code: 'c*=vig(.9);' },
+  { id: 'edges', name: 'Contours néon', code: `
+      vec2 e=.0022*min(r.x,r.y)/r;
+      float gx=lum(texture2D(s,v+vec2(e.x,0.)).rgb)-lum(texture2D(s,v-vec2(e.x,0.)).rgb);
+      float gy=lum(texture2D(s,v+vec2(0.,e.y)).rgb)-lum(texture2D(s,v-vec2(0.,e.y)).rgb);
+      float k=smoothstep(.05,.3,length(vec2(gx,gy)));
+      c=o*.28+k*(.55+.45*cos(6.283*(v.x*.6+v.y*.4+t*.25+vec3(0.,.33,.67))));` },
+  { id: 'duotone', name: 'Duotone', code: `
+      float l=st((lum(o)-.5)*1.25+.5); vec3 d=.32+.3*cos(6.283*(t*.05+vec3(.62,.95,.25)));
+      c=mix(d*.55,1.-d*vec3(.25,.55,.7),l);` },
+  { id: 'halftone', name: 'Points rétro', code: `
+      vec2 g=mat2(.866,.5,-.5,.866)*(v*r/min(r.x,r.y)*85.); vec2 f=fract(g)-.5;
+      float l=lum(o), d=smoothstep(.09,-.09,length(f)-sqrt(1.-l)*.68);
+      c=mix(vec3(1.,.95,.84),sat(o*.55,1.9),d);` },
+  { id: 'dream', name: 'Rêve', blur: 1.8, code: 'vec3 q=texture2D(b,v).rgb; c=1.-(1.-sat(o,1.15))*(1.-q*q*.75); c=mix(c,c*vec3(1.05,.95,1.08),.7);' },
+  { id: 'prism', name: 'Bandes couleur', code: 'float z=floor(v.x*4.); c=con(hue(sat(o,1.5),z*90.+floor(t*1.2)*90.),1.1);' },
   { id: 'kaleido', name: 'Kaléido x2', fixed: true, kaleido: 2, code: '' },
   { id: 'kaleido4', name: 'Kaléido x4', fixed: true, kaleido: 4, code: '' }
 ];
@@ -393,6 +488,31 @@ const FRAG = {
     c+=(texture2D(s,v+d*1.384615).rgb+texture2D(s,v-d*1.384615).rgb)*.316216;
     c+=(texture2D(s,v+d*3.230769).rgb+texture2D(s,v-d*3.230769).rgb)*.070270; gl_FragColor=vec4(c,1.);}`
 };
+/* Effets « edit » : a = décalage des couleurs, crop = (bandes décalées, négatif), off.x = flou de zoom,
+   w1 = (déplacement x, y, rotation, recul), w2 = (vague, tranches, flou x, flou y), w3 = (traînée, contours, lumière, teinte)
+   Les bords sont repliés en miroir : l'image peut glisser ou tourner sans montrer de noir. */
+FRAG.fx = `uniform vec4 w1,w2,w3,w4;
+vec2 mir(vec2 u){return 1.-abs(1.-mod(u,2.));}
+void main(){ vec2 as=vec2(r.x/r.y,1.), p=(v-.5)*as; float C=cos(w1.z),S=sin(w1.z);
+  p=vec2(C*p.x-S*p.y,S*p.x+C*p.y)*w1.w; vec2 u=p/as+.5+w1.xy;
+  float ring=0.; if(w4.w>.01){ vec2 q=(v-w4.xy)*as; float z=length(q); ring=smoothstep(.16,0.,abs(z-w4.z))*w4.w; u-=q/max(z,.01)/as*ring*.13; }
+  float k=floor(t*16.), row=hash(vec2(floor(v.y*16.),k));
+  u.x+=crop.x*step(.6,row)*(hash(vec2(k,row*91.))-.5)*.35;
+  u.x+=w2.x*.035*sin(v.y*17.+t*11.); u.y+=w2.x*.02*sin(v.x*13.+t*9.);
+  u.x+=w2.y*(mod(floor(v.y*5.),2.)*2.-1.);
+  vec2 d=vec2(a,a*.3); vec3 c=vec3(0.);
+  if(off.x+abs(w2.z)+abs(w2.w)>.004){ for(int i=0;i<10;i++){ float f=float(i)/10.; vec2 q=mir(.5+(u-.5)*(1.-off.x*f)+w2.zw*(f-.5));
+      c+=vec3(texture2D(s,q+d).r,texture2D(s,q).g,texture2D(s,q-d).b); } c/=10.; }
+  else { u=mir(u); c=vec3(texture2D(s,u+d).r,texture2D(s,u).g,texture2D(s,u-d).b); }
+  if(w3.y>.01){ vec2 e=.0025*min(r.x,r.y)/r, m2=mir(u);
+    float g=length(vec2(lum(texture2D(s,m2+vec2(e.x,0.)).rgb)-lum(texture2D(s,m2-vec2(e.x,0.)).rgb),lum(texture2D(s,m2+vec2(0.,e.y)).rgb)-lum(texture2D(s,m2-vec2(0.,e.y)).rgb)));
+    c=mix(c,c*.35+smoothstep(.05,.3,g)*(.55+.45*cos(6.283*(w3.w+vec3(0.,.33,.67)))),w3.y); }
+  if(w3.z>.01){ vec3 l=.55+.45*cos(6.283*(w3.w+vec3(0.,.33,.67))); float g=smoothstep(.85,.1,length((v-vec2(step(.5,w3.w),.75))*vec2(1.,.7)));
+    c=1.-(1.-c)*(1.-l*g*w3.z); }
+  c+=ring*.22;
+  c=mix(c,1.-c,crop.y);
+  if(w3.x>.01) c=mix(c,max(c,texture2D(b,v).rgb*.94),w3.x);
+  gl_FragColor=vec4(c,1.); }`;
 const bgFrag = (code) => `void main(){vec3 o=texture2D(s,v).rgb,c=o; float k=smoothstep(.42,.82,texture2D(m,v).a);
   ${code} gl_FragColor=vec4(mix(c,o,k),1.);}`;
 const BGS = [
@@ -415,14 +535,14 @@ let gl = null, programs = {}, T = {}, maskReady = false, bgImage = null;
 function initGL() {
   gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!gl) return false;
-  programs = {}; T = {}; maskReady = false;
+  programs = {}; T = {}; maskReady = false; warm.i = 0; past.pool = [];
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   for (const k of ['video', 'mask', 'image']) T[k] = makeTexture();
-  for (const k of ['src', 'bg', 'blurA', 'blurB']) T[k] = { ...makeTexture(), fbo: gl.createFramebuffer() };
+  for (const k of ['src', 'bg', 'fx', 'trailA', 'trailB', 'blurA', 'blurB']) T[k] = { ...makeTexture(), fbo: gl.createFramebuffer() };
   if (bgImage) upload(T.image, bgImage);
   sizeTargets();
   return true;
@@ -449,7 +569,8 @@ function sizeTarget(t, w, h) {
 function sizeTargets() {
   glCanvas.width = W; glCanvas.height = H;
   if (!gl) return;
-  sizeTarget(T.src, W, H); sizeTarget(T.bg, W, H);
+  sizeTarget(T.src, W, H); sizeTarget(T.bg, W, H); sizeTarget(T.fx, W, H); sizeTarget(T.trailA, W, H); sizeTarget(T.trailB, W, H);
+  fx.freeze = 0; fx.replay = null; fx.trailOn = false; base = null; past.list = []; past.size = '';
   sizeTarget(T.blurA, W >> 2, H >> 2); sizeTarget(T.blurB, W >> 2, H >> 2);
 }
 function upload(t, source) {
@@ -472,12 +593,12 @@ function program(key, frag) {
   gl.linkProgram(p);
   gl.useProgram(p);
   const u = {};
-  for (const n of ['s', 'b', 'm', 'g2', 'r', 'crop', 'off', 't', 'a']) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ['s', 'b', 'm', 'g2', 'r', 'crop', 'off', 't', 'a', 'w1', 'w2', 'w3', 'w4']) u[n] = gl.getUniformLocation(p, n);
   ['s', 'b', 'm', 'g2'].forEach((n, i) => gl.uniform1i(u[n], i));
   return (programs[key] = { p, u });
 }
 /* Dessine un plein écran : textures lues → cible (ou canvas si target est nul) */
-function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0] } = {}) {
+function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0], w1, w2, w3, w4 } = {}) {
   gl.useProgram(prog.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
   w = w || (target ? target.w : W); h = h || (target ? target.h : H);
@@ -488,6 +609,7 @@ function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0]
   gl.uniform2f(prog.u.off, off[0], off[1]);
   gl.uniform1f(prog.u.t, (performance.now() / 1000) % 600);
   gl.uniform1f(prog.u.a, a);
+  if (w1) { gl.uniform4fv(prog.u.w1, w1); gl.uniform4fv(prog.u.w2, w2); gl.uniform4fv(prog.u.w3, w3); gl.uniform4fv(prog.u.w4, w4); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 /* Recadrage « cover » : remplit le format choisi sans déformer */
@@ -508,7 +630,41 @@ function blurInto(source, spread, rounds) {
 }
 let base = null;   // image recadrée, fond remplacé, avant le style
 const cameraLive = () => !switching && video.readyState >= 2 && video.videoWidth > 0;
+/* Dernière seconde d'images, gardée en petit pour les retours en arrière */
+const past = { list: [], pool: [], size: '' };
+const PAST = 26;
+function remember() {
+  if (!listening() || comparing) return;
+  const k = Math.min(1, 400 / Math.min(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  if (past.size !== w + 'x' + h) {
+    past.size = w + 'x' + h; past.list = [];
+    while (past.pool.length < PAST) past.pool.push({ ...makeTexture(), fbo: gl.createFramebuffer() });
+    past.pool.forEach((t) => sizeTarget(t, w, h));
+  }
+  const t = past.list.length < PAST ? past.pool[past.list.length] : past.list.shift();
+  pass(program('crop', FRAG.crop), t, [base]);
+  t.face = face; past.list.push(t);
+}
+/* Un mode vient d'être allumé : les filtres sont préparés un par un, une image sur trois.
+   Tant qu'aucun mode n'est allumé, rien n'est préparé. */
+const warm = { i: 0, turn: 0 };
+function warmUp() {
+  if (!listening() || warm.i > STYLES.length || recording || ++warm.turn % 3) return;
+  if (warm.i === STYLES.length) { fxPass(T.fx, null, 4, 4); if (LIVE.gun) for (let n = 0; n < 5; n++) holeSprite(n); }
+  else drawStyle(STYLES[warm.i], 1, 4, 4, T.fx);
+  warm.i++;
+}
 function prepareBase() {
+  if (fx.replay) {                                        // retour en arrière puis rattrapage
+    const q = (performance.now() - fx.replay.at) / fx.replay.ms, n = past.list.length;
+    if (q < 1 && n) {
+      const back = q < .5 ? 1 - Math.pow(1 - q * 2, 1.6) : 1 - Math.pow(q * 2 - 1, 1.6);
+      base = past.list[clamp(Math.round((1 - back) * (n - 1)), 0, n - 1)];
+      fx.replayFace = base.face; return;
+    }
+    fx.replay = fx.replayFace = null;
+  }
+  if (base && performance.now() < fx.freeze) return;      // arrêt sur image
   if (cameraLive()) {                 // sinon (changement de caméra) on garde la dernière image
     upload(T.video, video);
     pass(program('crop', FRAG.crop), T.src, [T.video], cover(video.videoWidth, video.videoHeight));
@@ -521,13 +677,33 @@ function prepareBase() {
     pass(program('bg-' + bg.id, bgFrag(bg.code)), T.bg, [T.src, T.blurB, T.mask, T.image], fit);
     base = T.bg;
   }
+  remember();
 }
-function drawStyle(style, amount, w = W, h = H) {
+function drawStyle(style, amount, w = W, h = H, target = null) {
   if (style.blur) blurInto(base, style.blur, 2);
   const end = style.direct ? 'c' : 'mix(o,c,a)';
   const prog = program(style.kaleido ? 'normal' : style.id,
     `void main(){vec3 o=texture2D(s,v).rgb,c=o;${style.code} gl_FragColor=vec4(sn(${end}),1.);}`);
-  pass(prog, null, [base, T.blurB], { w, h, a: amount });
+  pass(prog, target, [base, T.blurB], { w, h, a: amount });
+}
+/* Style en cours + effets d'edit éventuels, vers le canvas WebGL */
+function fxPass(from, target, w, h) {
+  const neg = fx.negative > performance.now() ? 1 : 0;
+  pass(program('fx', FRAG.fx), target, [from, T.trailB], { w, h, a: (fx.rgb + Math.max(0, fx.bass - .45) * .5) * .022, crop: [fx.glitch, neg], off: [fx.blur * .22, 0],
+    w1: [fx.panX, fx.panY, fx.spin, 1 + fx.out], w2: [fx.wave, fx.slice, fx.mbX, fx.mbY], w3: [fx.trailOn ? fx.trail : 0, fx.edge, fx.leak, fx.tint], w4: [fx.waveX, 1 - fx.waveY, (performance.now() - fx.waveAt) / 420, shock()] });
+}
+const shock = () => { const p = (performance.now() - fx.waveAt) / 620; return p >= 0 && p < 1 ? 1 - p : 0; };
+const warped = () => fx.panX || fx.panY || fx.spin || fx.out > .01 || fx.slice > .02;
+function drawLook() {
+  warmUp();
+  const st = comparing ? styleById.normal : currentStyle(), trail = fx.trail > .02;
+  const on = !comparing && (trail || warped() || fx.rgb > .02 || fx.bass > .5 || shock() || fx.glitch > .02 || fx.blur > .02 || fx.wave > .02 || fx.edge > .02 || fx.leak > .02 || fx.negative > performance.now());
+  drawStyle(st, amountOf(st.id), W, H, on ? T.fx : null);
+  if (!on) { fx.trailOn = false; return; }
+  if (!trail) { fx.trailOn = false; return fxPass(T.fx, null); }
+  fxPass(T.fx, T.trailA);
+  pass(program('crop', FRAG.crop), null, [T.trailA]);
+  [T.trailA, T.trailB] = [T.trailB, T.trailA]; fx.trailOn = true;
 }
 
 /* =====================================================================
@@ -545,6 +721,12 @@ const AI = {
     url: MODELS + 'selfie_segmentation/', file: 'selfie_segmentation.js', cls: 'SelfieSegmentation', label: 'la détection du fond',
     side: 256, every: 66, options: { modelSelection: 0 },
     wanted: () => S.bg !== 'none', onResults: onBody
+  },
+  hands: {
+    url: MODELS + 'hands/', file: 'hands.js', cls: 'Hands', label: 'la détection des mains',
+    options: { maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 },
+    side: 320, zone: () => handZone(), get every() { return guns.list.length ? 45 : 90; },   // 11 analyses par seconde au plus, davantage pour ne pas rater un tir
+    wanted: () => watching() && !(AI.hands.state === 'ready' && busyMoment()), onResults: onHands
   }
 };
 function loadScript(src) {
@@ -576,17 +758,18 @@ async function loadModel(ai) {
 let aiBusy = false, aiTurn = 0, aiRest = 0;
 async function runAI(now) {
   if (aiBusy || now < aiRest || comparing) return;
-  const wanted = [AI.face, AI.body].filter((x) => x.wanted() && x.state !== 'failed');
+  const wanted = [AI.face, AI.body, AI.hands].filter((x) => x.wanted() && x.state !== 'failed');
   if (!wanted.length) return;
   const ai = wanted[aiTurn++ % wanted.length];
   aiBusy = true;
   try {
     if (ai.state !== 'ready') await loadModel(ai);
     if (ai.state === 'ready') {
-      const k = ai.side / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
+      const z = ai.region = ai.zone ? ai.zone() : { x: 0, y: 0, w: 1, h: 1 };
+      const k = ai.side / Math.max(W * z.w, H * z.h), w = Math.round(W * z.w * k), h = Math.round(H * z.h * k);
       if (aiCanvas.width !== w || aiCanvas.height !== h) { aiCanvas.width = w; aiCanvas.height = h; }
       const { crop, off } = cover(video.videoWidth, video.videoHeight);
-      aiCtx.drawImage(video, off[0] * video.videoWidth, off[1] * video.videoHeight, crop[0] * video.videoWidth, crop[1] * video.videoHeight, 0, 0, w, h);
+      aiCtx.drawImage(video, (off[0] + z.x * crop[0]) * video.videoWidth, (off[1] + z.y * crop[1]) * video.videoHeight, z.w * crop[0] * video.videoWidth, z.h * crop[1] * video.videoHeight, 0, 0, w, h);
       const t0 = performance.now();
       await ai.model.send({ image: aiCanvas });
       ai.fails = 0;
@@ -641,9 +824,10 @@ const MASKS = [
   { id: 'hearteyes', name: 'Yeux cœur', icon: '😍' }, { id: 'flowers', name: 'Fleurs', icon: '🌸' }
 ];
 function drawMask(c) {
-  if (!face || performance.now() - faceSeen > 400) return;
+  const at = fx.replay ? fx.replayFace : face;
+  if (!at || warped() || (!fx.replay && performance.now() - faceSeen > 400)) return;
   const P = {};
-  for (const k in face) P[k] = { x: face[k].x * W, y: face[k].y * H };
+  for (const k in at) P[k] = { x: at[k].x * W, y: at[k].y * H };
   const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
   const eyeL = mid(P.eyeLo, P.eyeLi), eyeR = mid(P.eyeRi, P.eyeRo), o = mid(eyeL, eyeR);
   const ang = Math.atan2(P.eyeRo.y - P.eyeLo.y, P.eyeRo.x - P.eyeLo.x);
@@ -850,6 +1034,7 @@ function drawText(c, flipped) {
 /* =====================================================================
    8. ASSEMBLAGE ET BOUCLE D'AFFICHAGE
    ===================================================================== */
+const tileCanvas = newCanvas(), tctx = tileCanvas.getContext('2d');
 const kal = newCanvas(), kctx = kal.getContext('2d');
 function scene(c) {
   c.drawImage(glCanvas, 0, 0, W, H);
@@ -858,15 +1043,92 @@ function scene(c) {
   drawParticles(c);
 }
 /* Compose l'image finale ; flip = sens miroir. Le texte reste toujours lisible. */
+/* Traînée : des copies de l'image d'il y a un instant, de plus en plus pâles. Ce qui ne bouge pas
+   se superpose à lui-même ; ce qui bouge laisse des doubles derrière soi. */
+const GHOSTS = { 1: [[.2, 340], [.25, 170]], 2: [[.19, 780], [.23, 520], [.27, 260]] };     // [opacité, retard en ms], du plus vieux au plus récent
+const echo = { list: [], spare: [], w: 0, h: 0, last: 0, plan: GHOSTS[1], until: 0, ended: 0, gain: 0, tick: 0 };
+/* Mode musique : tirée au sort à chaque changement de filtre, jamais deux fois de suite, jamais absente plus de 25 s */
+function maybeGhost(now) {
+  if (S.ghost !== 'oui' || now < echo.until) return;
+  const rest = now - echo.ended;
+  if (rest < 6000 || (rest < 25000 && Math.random() > .3)) return;
+  echo.plan = GHOSTS[Math.random() < .45 ? 1 : 2]; echo.until = now + rnd(4000, 9000);
+}
+function clearEcho() { echo.list = []; echo.spare = []; echo.w = 0; }
+function drawEcho(c, flip) {
+  const now = performance.now(), on = now < echo.until, plan = echo.plan;
+  if (c === vctx) {                    // elle arrive et repart en douceur
+    echo.gain = clamp(echo.gain + (on ? 1 : -1) * Math.min(100, now - echo.tick) / 450, 0, 1); echo.tick = now;
+    if (on) echo.ended = now;
+  }
+  if (!on && !echo.gain) { if (echo.w) clearEcho(); return; }
+  const k = Math.min(1, 960 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  if (echo.w !== w || echo.h !== h) { clearEcho(); echo.w = w; echo.h = h; }
+  if (now - echo.last > 1000) while (echo.list.length) echo.spare.push(echo.list.pop().pic);      // après une pause, rien de vieux
+  const live = echo.live || (echo.live = newCanvas());
+  if (c === vctx && now - echo.last >= 62) {     // l'image nette est gardée avant qu'on y ajoute les doubles
+    if (live.width !== w || live.height !== h) { live.width = w; live.height = h; }
+    live.getContext('2d').drawImage(c.canvas, 0, 0, w, h);
+  }
+  c.save(); c.setTransform(flip !== mirrored ? -1 : 1, 0, 0, 1, flip !== mirrored ? W : 0, 0);
+  for (const [alpha, late] of plan) {
+    let best = null;
+    for (const p of echo.list) if (now - p.at >= late * .75 && (!best || Math.abs(now - p.at - late) < Math.abs(now - best.at - late))) best = p;
+    if (best) { c.globalAlpha = alpha * echo.gain; c.drawImage(best.pic, 0, 0, W, H); }
+  }
+  c.restore();
+  if (c === vctx && now - echo.last >= 62) {
+    echo.last = now;
+    while (echo.list.length && now - echo.list[0].at > plan[0][1] + 120) echo.spare.push(echo.list.shift().pic);
+    echo.list.push({ at: now, pic: live }); echo.live = echo.spare.pop() || null;
+  }
+}
 function compose(c, flip) {
-  const k = comparing ? 0 : styleById[S.style].kaleido;
+  const k = comparing ? 0 : currentStyle().kaleido;
   c.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? W : 0, 0);
+  const tiles = !comparing && fx.tilesUntil > performance.now() ? fx.tiles : 0;
+  const target = c;
+  if (tiles) {                         // écran multiplié : la scène est dessinée une fois, en petit, puis recopiée
+    const cut = fx.tileMode === 'ronde' ? 1 : tiles, w = Math.ceil(W / cut), h = Math.ceil(H / cut);
+    if (tileCanvas.width !== w || tileCanvas.height !== h) { tileCanvas.width = w; tileCanvas.height = h; }
+    c = tctx; c.setTransform(w / W, 0, 0, h / H, 0, 0);
+  }
+  c.save();
+  if (!comparing) moveCamera(c);
   if (k) {
     if (kal.width !== W || kal.height !== H) { kal.width = W; kal.height = H; }
     scene(kctx);
     kaleido(c, kal, k, W, H);
   } else scene(c);
+  c.restore();
+  if (tiles) {
+    c = target;
+    const w = W / tiles, h = H / tiles;
+    if (fx.tileMode === 'ronde') {       // toi au centre, et dix photos de toi qui tournent autour
+      const m = Math.min(W, H), side = m * .66, t = performance.now() / 1000;
+      const sx = clamp(fx.cx * W - side / 2, 0, W - side), sy = clamp(fx.cy * H - side / 2, 0, H - side);
+      c.drawImage(tileCanvas, 0, 0, W, H); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, 0, W, H);
+      const card = (x, y, size, rot) => {
+        c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = '#fff'; c.fillRect(-size * .53, -size * .53, size * 1.06, size * 1.06);
+        c.drawImage(tileCanvas, sx, sy, side, side, -size / 2, -size / 2, size, size); c.restore();
+      };
+      for (let i = 0; i < 10; i++) { const g = t * 1.7 + i * Math.PI / 5; card(W / 2 + Math.cos(g) * W * .4, H / 2 + Math.sin(g) * H * .37, m * .27, Math.sin(g * 2) * .22); }
+      card(W / 2, H / 2, m * .46, Math.sin(t * 5) * .05);
+    } else {
+      for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) c.drawImage(tileCanvas, x * w, y * h, w + 1, h + 1);
+      if (fx.tileMode === 'pop') {
+        const s0 = Math.floor(fx.tilesUntil) % 360;
+        c.save(); c.globalCompositeOperation = 'color'; c.globalAlpha = .8;
+        for (let y = 0; y < tiles; y++) for (let x = 0; x < tiles; x++) { c.fillStyle = `hsl(${(s0 + (x + y * 2) * 67) % 360} 95% 55%)`; c.fillRect(x * w, y * h, w + 1, h + 1); }
+        c.restore();
+      }
+    }
+  }
   c.setTransform(1, 0, 0, 1, 0, 0);
+  if (!comparing) { drawEcho(c, flip); drawLyrics(c); drawGlass(c, flip !== mirrored); }
+  if (!comparing && fx.dark > .02) { c.fillStyle = `rgba(0,0,0,${Math.min(.9, fx.dark)})`; c.fillRect(0, 0, W, H); }
+  if (!comparing && fx.bars > .01) { const h = H * .13 * fx.bars; c.fillStyle = '#000'; c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h + 1); }
+  if (!comparing && fx.flash > .02) { c.fillStyle = `rgba(255,255,255,${Math.min(.85, fx.flash)})`; c.fillRect(0, 0, W, H); }
   if (!comparing) drawText(c, flip !== mirrored);
 }
 function kaleido(c, img, k, w, h) {
@@ -888,8 +1150,7 @@ const amountOf = (id) => (S.amounts[id] ?? 100) / 100;
 function renderAll() {
   if (!gl) return false;
   prepareBase();
-  const st = comparing ? styleById.normal : styleById[S.style];
-  drawStyle(st, amountOf(st.id));
+  drawLook();
   compose(vctx, mirrored);
   if (recording && recording.canvas === out) compose(octx, false);
   return true;
@@ -903,13 +1164,14 @@ if (hasVFC) video.requestVideoFrameCallback(onVideoFrame);
 const perf = { n: 0, since: 0, fps: 0, calmUntil: 0 };
 function loop(now) {
   requestAnimationFrame(loop);
+  if ($('review').open) hush(); else listen(now);
   if ($('review').open || !(cameraLive() || (switching && recording))) return;
-  // Inutile de redessiner plus vite que la caméra (écrans 60 ou 120 Hz).
+  // Inutile de redessiner plus vite que la caméra (écrans 60 ou 120 Hz) : le téléphone chaufferait pour rien.
   const gap = now - lastRender;
   if (hasVFC ? !(newFrame && gap > 12) && gap < 40 : gap < 30) return;
   newFrame = false; lastRender = now;
   const dt = clamp((now - lastTick) / 1000, 0, .1); lastTick = now;
-  stepParticles(dt);
+  stepParticles(dt); stepFx(dt, now);
   try { renderAll(); } catch (e) { if (!loop.warned) { loop.warned = true; console.error(e); toast('Un effet a échoué : ' + e.message, 5000); } }
   if (switching) return;
   runAI(now);
@@ -927,12 +1189,12 @@ function watchSpeed(now) {
   perf.fps = Math.round(perf.n * 1000 / (now - perf.since));
   perf.since = now; perf.n = 0;
   if (!$('info').closest('.page').hidden) showInfo();
-  const loading = AI.face.state === 'loading' || AI.body.state === 'loading';
+  const loading = AI.face.state === 'loading' || AI.body.state === 'loading' || AI.hands.state === 'loading';
   if (loading || recording || countdown) { perf.calmUntil = now + 3000; return; }
   if (now > perf.calmUntil && S.size === 'auto' && perf.fps < 25 && quality < QUALITY.length - 1) { quality++; perf.calmUntil = now + 5000; applyFormat(); }
 }
 function showInfo() {
-  $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde. Caméra : ${video.videoWidth} × ${video.videoHeight}.`;
+  $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde. Caméra : ${video.videoWidth} × ${video.videoHeight}. Son : ${micInfo()}.`;
 }
 
 function applyFormat() {
@@ -978,16 +1240,16 @@ async function startCamera() {
   toast('Démarrage de la caméra…', 0);
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error(), { name: 'Insecure' });
-    const want = cameraWish();
+    const want = cameraWish(), kind = micKind();
     let s, noMic = false;
-    try { s = await navigator.mediaDevices.getUserMedia({ video: want, audio: { echoCancellation: true, noiseSuppression: true } }); }
+    try { s = await navigator.mediaDevices.getUserMedia({ video: want, audio: micWanted() }); }
     catch (e) {                       // micro refusé ou absent : on garde au moins l'image
-      s = await navigator.mediaDevices.getUserMedia({ video: want }); noMic = true;
+      s = await navigator.mediaDevices.getUserMedia({ video: want }); noMic = micNeeded();
     }
     if (run !== cameraRun) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s;
     adoptTrack(s.getVideoTracks()[0]);
-    applyMic(); lockChips();
+    micNow = noMic ? null : kind; applyMic(); connectAudio(); lockChips();
     face = null; maskReady = false; cameraShape = '';
     video.srcObject = s;
     await video.play();
@@ -1038,10 +1300,12 @@ async function switchCamera(undo) {
     if (run === cameraRun) { stopRecording(); showError("La caméra n'a pas redémarré. Touche Réessayer."); }
   } finally {
     switching = false; lockChips(); followCamera();
+    if (!recording) tuneMic();
   }
 }
 function showError(msg) { toast(''); $('errorText').textContent = msg; $('error').hidden = false; }
-function applyMic() { if (stream) stream.getAudioTracks().forEach((t) => { t.enabled = S.mic === '1'; }); }
+/* Le mode musique doit entendre même si le son des vidéos est coupé */
+function applyMic() { if (stream) stream.getAudioTracks().forEach((t) => { t.enabled = S.mic === '1' || LIVE.music; }); }
 $('retry').addEventListener('click', startCamera);
 $('flipBtn').addEventListener('click', async () => {
   if (switching) return;
@@ -1070,7 +1334,7 @@ function takePhoto() {
   if (k > 1) { W = Math.round(W * k / 4) * 4; H = Math.round(H * k / 4) * 4; sizeTargets(); }
   const c = newCanvas(W, H);
   prepareBase();
-  drawStyle(styleById[S.style], amountOf(S.style));
+  drawLook();
   compose(c.getContext('2d'), savedFlip());
   if (k > 1) { [W, H] = live; sizeTargets(); }
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
@@ -1082,7 +1346,9 @@ function takePhoto() {
 $('snapBtn').addEventListener('click', takePhoto);
 
 /* MP4 d'abord (lisible par QuickTime, iPhone, TikTok…), WebM sinon */
+let plainMime = false;
 function pickMime() {
+  if (plainMime && MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
   const safari = /^((?!chrome|chromium|android).)*safari/i.test(navigator.userAgent);
   const big = W * H > 1920 * 1088 ? ['video/mp4;codecs=avc1.640033,mp4a.40.2'] : [];
   const list = [...big, 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', ...(safari ? ['video/mp4'] : []),
@@ -1097,18 +1363,25 @@ function beginRecording() {
   if (canvas === out) renderAll();
   try {
     const cs = canvas.captureStream(30);
-    const mix = new MediaStream([...cs.getVideoTracks(), ...stream.getAudioTracks()]);
+    const mix = new MediaStream([...cs.getVideoTracks(), ...(S.mic !== '0' && soundTrack() ? [soundTrack()] : [])]);
     const mimeType = pickMime();
     const rec = new MediaRecorder(mix, { ...(mimeType && { mimeType }), videoBitsPerSecond: clamp(W * H * 6, 5e6, 40e6), audioBitsPerSecond: 128e3 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     rec.onerror = (e) => { console.error(e); stopRecording(); };
-    rec.onstop = () => {
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
       cs.getTracks().forEach((t) => t.stop());
+      const long = recording && recording.time > 1500;
       endRecordingUI();
-      if (chunks.length) showReview(new Blob(chunks, { type: (rec.mimeType || mimeType || 'video/mp4').split(';')[0] }));
-      else toast("La vidéo est vide, l'enregistrement a échoué.", 5000);
+      const blob = new Blob(chunks, { type: (rec.mimeType || mimeType || 'video/mp4').split(';')[0] });
+      if (blob.size > 3000 || (blob.size && !long)) return showReview(blob);
+      plainMime = true;                // ce réglage n'a rien donné : le prochain essai laisse le navigateur choisir
+      toast("La vidéo est vide, l'enregistrement a échoué. Refais un essai, je change de réglage.", 6000);
     };
+    rec.onstop = finish;
+    recording.finish = finish;
     rec.start();
     Object.assign(recording, { rec, time: 0, last: performance.now() });
   } catch (e) {
@@ -1127,12 +1400,19 @@ function beginRecording() {
     $('timer').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }, 250);
 }
-function stopRecording() { if (recording && recording.rec && recording.rec.state !== 'inactive') recording.rec.stop(); }
+function stopRecording() {
+  const r = recording;
+  if (!r || !r.rec || r.stopping) return;
+  r.stopping = true;
+  if (r.rec.state !== 'inactive') r.rec.stop();
+  setTimeout(r.finish, 6000);          // si le navigateur n'annonce jamais la fin, on garde ce qu'on a
+}
 function endRecordingUI() {
   if (recording) clearInterval(recording.timer);
   recording = null;
   $('recBtn').classList.remove('on'); $('recBtn').setAttribute('aria-label', 'Filmer');
   $('badge').hidden = true; $('compare').hidden = false;
+  document.querySelectorAll('[data-opt=mic] .chip').forEach((b) => { b.disabled = false; });
   lockChips();
   followCamera();
 }
@@ -1140,7 +1420,8 @@ function endRecordingUI() {
 function lockChips() {
   const on = !!recording;
   $('flipBtn').disabled = switching; $('snapBtn').disabled = on || switching;
-  document.querySelectorAll('[data-opt=format] .chip, [data-opt=mirror] .chip').forEach((b) => { b.disabled = on; });
+  $('musicBtn').disabled = $('handsBtn').disabled = $('gunBtn').disabled = on;
+  document.querySelectorAll('[data-opt=format] .chip, [data-opt=mirror] .chip, [data-opt=mic] .chip').forEach((b) => { b.disabled = on; });
   document.querySelectorAll('[data-opt=size] .chip').forEach((b) => {
     const tooBig = Number(b.dataset.v) > cameraMax;
     b.disabled = on || tooBig;
@@ -1238,9 +1519,10 @@ function buildGrid(el, items, key, onPick) {
   }
 }
 function pick(key, id) {
-  S[key] = id; save(); refresh();
+  S[key] = id; if (key === 'style') autoStyle = null;
+  save(); refresh();
   // Un modèle en échec est retenté quand on choisit de nouveau l'effet.
-  for (const ai of [AI.face, AI.body]) if (ai.state === 'failed') ai.state = undefined;
+  for (const ai of [AI.face, AI.body, AI.hands]) if (ai.state === 'failed') ai.state = undefined;
 }
 function press(root, test) { root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(test(b)))); }
 function refresh() {
@@ -1251,6 +1533,8 @@ function refresh() {
   press($('textColors'), (b) => b.dataset.color === S.textColor);
   document.querySelectorAll('[data-opt]').forEach((row) => press(row, (b) => b.dataset.v === S[row.dataset.opt]));
   $('timerTag').textContent = S.delay; $('timerTag').hidden = S.delay === '0';
+  press($('lyrPlaces'), (b) => Number(b.dataset.y) === S.lyrY);
+  $('lyrY').value = S.lyrY; $('lyrSize').value = S.lyrSize; $('lyrSizeOut').textContent = S.lyrSize + ' %';
   $('amount').disabled = !!styleById[S.style].fixed;
   $('amountRow').style.opacity = $('amount').disabled ? .35 : 1;
   const a = Math.round(amountOf(S.style) * 100);
@@ -1282,6 +1566,8 @@ for (const color of ['#ffffff', '#111111', '#ff3040', '#ffd23f', '#5fe08a', '#3f
   $('textColors').append(b);
 }
 $('amount').addEventListener('input', () => { S.amounts[S.style] = Number($('amount').value); $('amountOut').textContent = $('amount').value + ' %'; save(); });
+for (const id of ['lyrY', 'lyrSize']) $(id).addEventListener('input', () => pick(id, Number($(id).value)));
+$('lyrPlaces').addEventListener('click', (e) => { if (e.target.dataset.y) pick('lyrY', Number(e.target.dataset.y)); });
 $('textInput').value = S.text; $('textSize').value = S.textSize;
 $('textInput').addEventListener('input', () => { S.text = $('textInput').value; save(); });
 $('textSize').addEventListener('input', () => { S.textSize = Number($('textSize').value); save(); });
@@ -1290,8 +1576,9 @@ document.querySelectorAll('[data-opt] .chip').forEach((b) => b.addEventListener(
   if (S[key] === b.dataset.v) return;
   pick(key, b.dataset.v);
   if (key === 'format') applyFormat();
+  if (key === 'ghost' && S.ghost === 'non') echo.until = 0;
   if (key === 'size') { quality = 0; startCamera(); }
-  if (key === 'mic') applyMic();
+  if (key === 'mic') tuneMic();
 }));
 function openTab(name) {
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
@@ -1304,6 +1591,7 @@ $('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab');
 function setPanel(open) {
   S.panel = open; save();
   document.body.classList.toggle('wide', !open);
+  if (open) document.body.classList.remove('idle');
   $('panelBtn').setAttribute('aria-expanded', String(open));
 }
 $('panelBtn').addEventListener('click', () => setPanel(!S.panel));
@@ -1340,19 +1628,867 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keyup', (e) => { if (e.code === 'Space' && !e.target.closest('input, textarea') && !$('review').open) e.preventDefault(); });
 
 /* =====================================================================
+   12. MODES MAINS LIBRES : musique et gestes
+   ===================================================================== */
+const POWER = { soft: .55, mid: 1, wild: 1.5 };
+const power = () => POWER[S.power] || 1;
+const any = (list, not) => { const l = list.filter((x) => x !== not); return l[Math.random() * l.length | 0]; };
+
+/* --- Effets : chacun donne une impulsion qui retombe toute seule --- */
+function flash(k) {
+  const now = performance.now();
+  if (now - fx.lastFlash < 420) return;     // jamais plus de 2 ou 3 éclairs par seconde, pour les yeux
+  fx.lastFlash = now; fx.flash = Math.max(fx.flash, k);
+}
+const kick = (k, v) => { fx[k] = Math.max(fx[k], v); };
+const HITS = {
+  punch() { kick('zoom', .38 * power()); fx.blur = .8; },
+  shake() { kick('shake', power()); kick('zoom', .14); },
+  rgb() { kick('rgb', 1.1 * power()); kick('zoom', .1); },
+  glitch() { fx.glitch = 1; kick('rgb', .7); },
+  tilt() { fx.tilt = (Math.random() < .5 ? -1 : 1) * .13 * power(); kick('zoom', .16); },
+  flash() { flash(.7); kick('zoom', .16); },
+  negative() { if (performance.now() - fx.lastFlash > 420) { fx.lastFlash = performance.now(); fx.negative = fx.lastFlash + 130; } kick('zoom', .12); },
+  slices() { fx.slice = .5 * Math.min(1, power()); },
+  wave() { fx.wave = 1.1 * power(); kick('rgb', .3); },
+  edges() { fx.edge = 1; fx.tint = Math.random(); kick('zoom', .08); },
+  leak() { fx.leak = 1; fx.tint = Math.random(); kick('zoom', .08); },
+  ghost() { fx.trail = .85; fx.trailUntil = performance.now() + 450; kick('zoom', .1); },
+  heartbeat() { kick('zoom', .2 * power()); fx.queue.push({ at: performance.now() + 150, run() { kick('zoom', .32 * power()); fx.blur = .4; } }); sortQueue(); },
+  bounce() { bounce(); },
+  shock() { shockwave(); }
+};
+function shockwave(at = { x: fx.cx, y: fx.cy }) { fx.waveX = at.x; fx.waveY = at.y; fx.waveAt = performance.now(); kick('zoom', .16 * power()); }
+const SOFT_HITS = ['punch', 'tilt', 'leak', 'ghost', 'heartbeat', 'bounce', 'wave'];
+const sortQueue = () => fx.queue.sort((a, b) => a.at - b.at);
+/* Tirage « sac mélangé » : tout passe une fois avant qu'un effet ne revienne */
+const bags = new Map();
+function draw(key, list) {
+  let bag = bags.get(key);
+  if (!bag || !bag.items.length) {
+    const items = [...list].sort(() => Math.random() - .5);
+    if (bag && items.length > 1 && items[items.length - 1] === bag.last) items.reverse();
+    bags.set(key, bag = { items, last: null });
+  }
+  return (bag.last = bag.items.pop());
+}
+function hit(list) { HITS[draw(list ? 'soft' : 'hits', list || Object.keys(HITS))](); }
+/* mode : grid = copies identiques, pop = une couleur par case, ronde = des photos qui tournent */
+function multiply(ms, n = any([2, 3, 4, 5]), mode = Math.random() < .3 ? 'pop' : 'grid') { fx.tiles = n; fx.tileMode = mode; fx.tilesUntil = performance.now() + ms; }
+
+/* Mouvements animés : p va de 0 à 1, puis tout est remis à zéro */
+function move(ms, step, keys) { fx.moves = fx.moves.filter((m) => !m.keys.some((k) => keys.includes(k))); fx.moves.push({ at: performance.now(), ms, step, keys }); }
+function runMoves(now) {
+  fx.moves = fx.moves.filter((m) => {
+    const p = (now - m.at) / m.ms;
+    if (p >= 1) { m.keys.forEach((k) => { fx[k] = 0; }); return false; }
+    m.step(p); return true;
+  });
+}
+const smooth = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(2 - 2 * p, 3) / 2;
+/* Glissé rapide : l'image et son reflet défilent, et on retombe pile sur l'image de départ */
+function whip(ms = 340) {
+  const side = Math.random() < .65, dir = Math.random() < .5 ? -1 : 1, a = side ? 'panX' : 'panY', b = side ? 'mbX' : 'mbY';
+  move(ms, (p) => { fx[a] = dir * 2 * smooth(p); fx[b] = .28 * Math.sin(Math.PI * p) ** 2; }, ['panX', 'panY', 'mbX', 'mbY']);
+}
+function spin(ms = 520) {
+  const dir = Math.random() < .5 ? -1 : 1;
+  move(ms, (p) => { fx.spin = dir * 2 * Math.PI * smooth(p); fx.out = .25 * Math.sin(Math.PI * p); }, ['spin', 'out']);
+}
+function bounce(ms = 380) { const k = .4 * Math.min(1.2, power()); move(ms, (p) => { fx.out = k * Math.sin(Math.PI * p); }, ['out']); }
+function rewind(ms) { if (past.list.length < 12) return false; fx.replay = { at: performance.now(), ms }; return true; }
+const later = (ms, run) => { fx.queue.push({ at: performance.now() + ms, run }); sortQueue(); };
+
+/* Passage d'un filtre à l'autre : le changement est caché au milieu du mouvement */
+const TRANSITIONS = {
+  whip(go) { whip(); later(170, go); },
+  spin(go) { spin(); later(260, go); },
+  bounce(go) { bounce(); later(190, go); },
+  slices(go) { go(); HITS.slices(); },
+  flash(go) { go(); flash(.75); kick('zoom', .2); },
+  shutter(go) { go(); if (performance.now() - fx.lastFlash > 420) { fx.lastFlash = performance.now(); fx.dark = .9; } kick('zoom', .15); },
+  zoom(go) { move(260, (p) => { fx.blur = Math.sin(Math.PI * p) * 1.6; fx.out = -.45 * Math.sin(Math.PI * p); }, ['out']); later(130, go); },
+  melt(go) { fx.trail = .95; fx.trailUntil = performance.now() + 380; HITS.wave(); go(); },
+  light(go) { HITS.leak(); fx.leak = 1.3; go(); }
+};
+function transition(pool) { TRANSITIONS[draw('transitions', Object.keys(TRANSITIONS))](() => nextStyle(pool)); }
+/* L'analyse des mains bloque l'image quelques millisecondes : pas pendant un edit ni juste sur un coup */
+const busyMoment = () => !guns.list.length && (performance.now() < fx.busyUntil || fx.moves.length > 0 || performance.now() - ear.lastBeat < 110);
+
+function stepFx(dt, now) {
+  while (fx.queue.length && fx.queue[0].at <= now) fx.queue.shift().run();
+  if (now < fx.busyUntil) sign.lost = now;
+  runMoves(now);
+  const fade = (k, s) => { fx[k] *= Math.exp(-dt / s); if (Math.abs(fx[k]) < .004) fx[k] = 0; };
+  fade('zoom', .17); fade('blur', .1); fade('shake', .2); fade('tilt', .2); fade('rgb', .2); fade('glitch', .16); fade('flash', .11);
+  fade('wave', .3); fade('slice', .13); fade('edge', .3); fade('leak', .35); fade('dark', .12); if (now > fx.trailUntil) fade('trail', .15);
+  fx.bars += (fx.barsTo - fx.bars) * Math.min(1, dt * 9);
+  if (!LIVE.music && now > fx.busyUntil) fx.driftTo = 0;
+  fx.bass = LIVE.music ? ear.pulse * power() : 0;                    // l'image respire avec les basses, sans attendre un effet
+  fx.sway += (fx.swayAt - fx.sway) * Math.min(1, dt * 14);
+  fx.drift += (fx.driftTo - fx.drift) * Math.min(1, dt * fx.driftSpeed);
+  // Les zooms visent le visage quand on sait où il est, sinon un peu au-dessus du centre.
+  const f = fx.aim || (face && now - faceSeen < 400 ? face.nose : { x: .5, y: .45 }), quick = fx.aim ? 14 : 3;
+  fx.cx += (clamp(f.x, .2, .8) - fx.cx) * Math.min(1, dt * quick); fx.cy += (clamp(f.y, .2, .8) - fx.cy) * Math.min(1, dt * quick);
+}
+/* Zoom, tremblement et bascule, toujours assez zoomé pour ne jamais montrer le bord de l'image */
+function moveCamera(c) {
+  const B = fx.bass, z0 = 1 + fx.zoom + fx.drift;
+  if (z0 < 1.002 && !fx.shake && !fx.tilt && B < .02) return;
+  let z = z0 + B * .2;
+  const t = performance.now() / 1000, rot = fx.tilt + fx.sway * B * .03 + fx.shake * .012 * Math.sin(t * 71);
+  const amp = fx.shake * .03 * Math.min(W, H);
+  const C = Math.cos(rot), A = Math.abs(Math.sin(rot));
+  z = Math.max(z, 1.02) * (C + A * Math.max(W / H, H / W));
+  // Centre visé, ramené dans la zone où l'image tournée couvre tout le cadre
+  const mx = (W * z - (W * C + H * A)) / 2, my = (H * z - (H * C + W * A)) / 2;
+  const x = clamp((.5 - fx.cx) * W * (z - 1) + fx.sway * B * .022 * W + amp * Math.sin(t * 53), -mx, mx);
+  const y = clamp((.5 - fx.cy) * H * (z - 1) + B * .035 * H + amp * Math.sin(t * 67 + 1), -my, my);
+  c.translate(W / 2, H / 2); c.rotate(rot); c.translate(x, y); c.scale(z, z); c.translate(-W / 2, -H / 2);
+}
+
+/* --- Choix des filtres --- */
+const CALM = ['warm', 'cold', 'vintage', 'bw', 'vivid', 'lomo', 'oldfilm', 'drama', 'grain', 'cyan', 'dream', 'duotone'];
+const STRONG = ['neon', 'infrared', 'negative', 'red', 'thermal', 'nightvision', 'xray', 'cartoon', 'pixel', 'vhs', 'glitch', 'kaleido', 'kaleido4', 'sketch', 'edges', 'halftone', 'prism', 'duotone'];
+const CUTS = STRONG.filter((id) => !styleById[id].kaleido);
+function nextStyle(pool) {
+  const now = currentStyle().id;
+  let id = draw(pool, pool);
+  if (id === now) id = draw(pool, pool);
+  autoStyle = id;
+}
+
+/* --- Les edits : plusieurs scénarios, chacun avec sa part de hasard ---
+   at(temps, action) programme une action ; un temps = un coup de la musique (ou 420 ms sans musique).
+   Chaque scénario renvoie sa durée en temps. */
+const EDITS = {
+  rafale(at) {                         // arrêt sur image, puis un filtre par temps
+    const n = 5 + (Math.random() * 2 | 0), split = 1 + (Math.random() * (n - 1) | 0);
+    fx.freeze = performance.now() + 240; flash(.8);
+    move(300, (p) => { fx.out = -.3 * Math.sin(Math.PI * p); }, ['out']);
+    for (let i = 1; i <= n; i++) at(i, (step) => { nextStyle(CUTS); hit(); if (i === split) multiply(step * .95); });
+    return n + 1;
+  },
+  velocity(at) {                       // retour en arrière, rattrapage, impact
+    const twice = Math.random() < .5;
+    at(0, (step) => { rewind(step * 1.9) || spin(); HITS.ghost(); kick('rgb', .8); });
+    at(2, () => { nextStyle(CUTS); flash(.8); HITS.punch(); HITS.shake(); });
+    if (twice) { at(3, (step) => { rewind(step * 1.9) || whip(); }); at(5, () => { nextStyle(CUTS); HITS.punch(); hit(); }); }
+    return twice ? 6 : 4;
+  },
+  glisse(at) {                         // l'image file d'un filtre à l'autre
+    const n = 4 + (Math.random() * 2 | 0);
+    for (let i = 0; i < n; i++) at(i, () => { whip(300); later(150, () => nextStyle(CUTS)); if (i % 2) kick('rgb', .8); });
+    at(n, () => { spin(); });
+    return n + 1;
+  },
+  cinema(at) {                         // bandes noires et zoom lent en noir et blanc, puis explosion de couleur
+    at(0, () => { autoStyle = Math.random() < .6 ? 'bw' : 'drama'; fx.dark = .8; fx.barsTo = 1; fx.driftTo = .32; fx.driftSpeed = .9; });
+    at(3, () => { fx.barsTo = 0; fx.driftTo = 0; fx.driftSpeed = 8; autoStyle = any(['vivid', 'neon', 'prism', 'infrared', 'duotone']); flash(.85); HITS.punch(); HITS.shake(); });
+    at(4, () => { nextStyle(CUTS); hit(); }); at(5, () => { nextStyle(CUTS); hit(); });
+    return 6;
+  },
+  mosaique(at) {                       // 1, 4, 9 images, puis retour
+    const seq = any([[2, 3, 4, 5], [3, 5, 2], [6, 4, 2], [2, 4, 6]]);
+    seq.forEach((n, i) => at(i, (step) => { nextStyle(CUTS); multiply(step + 30, n); if (i % 2) HITS.rgb(); else bounce(); }));
+    at(seq.length, () => { fx.tilesUntil = 0; HITS.punch(); flash(.7); });
+    return seq.length + 1;
+  },
+  fantome(at) {                        // traînées et contours lumineux
+    at(0, (step) => { fx.trail = .93; fx.trailUntil = performance.now() + step * 3.6; autoStyle = any(['bw', 'edges', 'duotone', 'cold']); HITS.wave(); });
+    at(1, () => HITS.edges()); at(2, () => { HITS.tilt(); HITS.leak(); }); at(3, () => { HITS.edges(); HITS.heartbeat(); });
+    at(4, () => { nextStyle(CUTS); HITS.punch(); flash(.7); });
+    return 5;
+  },
+  tranches(at) {                       // l'image se découpe et se recolle
+    const n = 4;
+    for (let i = 0; i < n; i++) at(i, () => { nextStyle(CUTS); HITS.slices(); if (i === 1) HITS.glitch(); if (i === 2) HITS.leak(); });
+    at(n, () => { whip(); HITS.negative(); });
+    return n + 1;
+  },
+  tourbillon(at) {                     // tension qui monte, rotation, impact
+    at(0, () => { fx.driftTo = .4; fx.driftSpeed = 1.2; kick('leak', 1); fx.tint = Math.random(); });
+    at(1, () => HITS.shake());
+    at(2, (step) => { fx.driftTo = 0; fx.driftSpeed = 6; spin(Math.max(480, step)); later(240, () => nextStyle(CUTS)); });
+    at(3, () => { HITS.punch(); hit(); }); at(4, () => { nextStyle(CUTS); bounce(); hit(); });
+    return 5;
+  }
+};
+function edit(name = draw('edits', Object.keys(EDITS))) {
+  const now = performance.now(), back = autoStyle;
+  if (now < fx.busyUntil) return;
+  let step = ear.period && now - ear.lastBeat < 2500 ? ear.period : 420;
+  while (step < 360) step *= 2;                       // pas plus de 3 changements par seconde
+  fx.queue = []; fx.driftTo = 0; edit.last = name;
+  const start = [];
+  const beats = EDITS[name]((t, run) => (t ? fx.queue.push({ at: now + t * step, run: () => run(step) }) : start.push(run)));
+  start.forEach((run) => run(step));
+  const end = now + beats * step;
+  fx.queue.push({ at: end, run() {
+    fx.barsTo = 0; fx.driftTo = 0;
+    if (LIVE.music) transition(CALM); else if (Math.random() < .5) { whip(); later(170, () => { autoStyle = back; }); } else { autoStyle = back; flash(.6); HITS.punch(); }
+  } });
+  sortQueue();
+  fx.busyUntil = end + 350;
+}
+/* Signe V : l'écran se multiplie, jusqu'à 36 fois, jamais tout à fait pareil */
+function splitShow() {
+  const now = performance.now(), kind = draw('split', ['monte', 'descend', 'pop', 'ronde']);
+  let seq = { monte: [2, 3, 4, 5, 6], descend: [6, 4, 3, 2], pop: [2, 3, 4, 3], ronde: [1] }[kind];
+  const total = 2300, ms = Math.max(420, total / seq.length);
+  fx.busyUntil = now + ms * seq.length + 100;
+  seq.forEach((n, i) => later(i * ms, () => {
+    multiply(kind === 'ronde' ? total : ms + 40, n, kind === 'pop' || kind === 'ronde' ? kind : 'grid');
+    if (i) kick('zoom', .15); else { flash(.6); HITS.punch(); }
+  }));
+  later(ms * seq.length, () => { fx.tilesUntil = 0; HITS.punch(); });
+}
+/* 🖕 : l'image fonce sur le doigt, ondes de choc, rouge, puis le doigt en ronde ou en 25 fois */
+function boom(at) {
+  const now = performance.now(), back = autoStyle;
+  if (now < fx.busyUntil) return;
+  let step = ear.period && now - ear.lastBeat < 2500 ? ear.period : 440;
+  while (step < 400) step *= 2;
+  const aim = fx.aim = at || { x: .5, y: .45 }, red = Math.random() < .5;
+  const looks = [red ? 'red' : 'edges', red ? 'edges' : 'thermal', any(['halftone', 'negative', 'glitch', 'xray'])];
+  fx.queue = []; fx.driftTo = .75; fx.driftSpeed = 9; fx.freeze = now + 200;
+  flash(.8); fx.blur = 1; kick('rgb', 1.4);
+  later(step * .5, () => { autoStyle = looks[0]; shockwave(aim); HITS.shake(); fx.glitch = 1; });
+  later(step * 1.5, () => { autoStyle = looks[1]; shockwave(aim); HITS.shake(); kick('rgb', 1.3); fx.driftTo = .3; });
+  later(step * 2.5, () => { fx.driftTo = .25; autoStyle = looks[2]; if (Math.random() < .5) multiply(step * 2, 1, 'ronde'); else multiply(step * 2, 5, 'pop'); HITS.shake(); });
+  later(step * 3.5, () => { kick('zoom', .3 * power()); fx.glitch = 1; });
+  later(step * 4.5, () => { fx.tilesUntil = 0; fx.driftTo = 0; fx.aim = null; flash(.7); shockwave(aim); HITS.punch(); if (LIVE.music) nextStyle(CALM); else autoStyle = back; });
+  fx.busyUntil = now + step * 4.5 + 400;
+}
+function calmDown() {
+  clearGlass();
+  fx.queue = []; fx.moves = []; fx.replay = fx.aim = null; fx.waveAt = -9999; echo.until = fx.busyUntil = fx.freeze = fx.tilesUntil = fx.negative = fx.trailUntil = fx.barsTo = 0; fx.driftTo = 0;
+  for (const k of ['zoom', 'shake', 'tilt', 'rgb', 'glitch', 'blur', 'flash', 'panX', 'panY', 'spin', 'out', 'mbX', 'mbY', 'wave', 'slice', 'trail', 'edge', 'leak', 'dark']) fx[k] = 0;
+  autoStyle = null;
+}
+
+/* --- Oreille : repère les coups de la musique, pas le morceau ---
+   Le son est découpé en trames de 10 ms relues dans la mémoire de l'analyseur :
+   une image qui saute ne fait donc pas rater un temps. */
+const ear = { ctx: null, node: null, taps: null, at: 0, bands: [], odf: [], heard: 0, level: -90, slow: -90, fast: -90, lastBeat: 0, period: 0, gaps: [], lift: 0, prev: 0, prev2: 0, bass: 0, floor: 0, low: -72, lo: -60, hi: -40, pulse: 0, beats: 0, nextChange: 4, since: 0, dropAt: 0, asked: 0 };
+let micNow = null, micRun = 0;        // réglage du micro en place : 'raw', 'voice' ou 'none'
+/* Voix : écho et bruit filtrés. Musique : son brut, sinon elle serait prise pour du bruit.
+   Micro coupé et mode musique éteint : le micro n'est pas ouvert du tout, la musique de l'iPhone n'est pas dérangée. */
+const micNeeded = () => LIVE.music || S.mic !== '0';
+const micKind = () => LIVE.music ? 'raw' : micNeeded() ? 'voice' : 'none';
+const micWanted = () => LIVE.music ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : micNeeded() && { echoCancellation: true, noiseSuppression: true };
+const soundTrack = () => (stream && stream.getAudioTracks()[0]) || null;
+function micInfo() {
+  const t = soundTrack();
+  if (!t) return 'aucun';
+  return t.getSettings && t.getSettings().echoCancellation ? 'réglé pour la voix' : 'son brut, réglé pour la musique';
+}
+async function tuneMic() {
+  const run = ++micRun, cam = cameraRun, s = stream, kind = micKind();
+  if (!s || switching || micNow === kind) { applyMic(); connectAudio(); return; }      // après un changement de caméra, on repasse ici
+  s.getAudioTracks().forEach((t) => { t.stop(); s.removeTrack(t); });
+  micNow = kind;
+  if (kind !== 'none') try {
+    const a = await navigator.mediaDevices.getUserMedia({ audio: micWanted() });
+    if (run !== micRun || cam !== cameraRun || s !== stream) {
+      a.getTracks().forEach((t) => t.stop());
+      if (run === micRun) micNow = null;
+      return;
+    }
+    s.addTrack(a.getAudioTracks()[0]);
+  } catch (e) {
+    console.error(e);
+    if (run !== micRun) return;
+    micNow = null;
+    if (LIVE.music) { LIVE.music = false; calmDown(); showModes(); toast("Le mode musique a besoin du micro. Autorise-le pour cette page, puis réessaie.", 6000); }
+  }
+  applyMic(); connectAudio();
+  setTimeout(() => { if (s === stream && !switching && !recording && !document.hidden) reviveCamera(); }, 700);     // si l'iPhone a coupé l'image en rouvrant le micro
+}
+function openEar() {                 // à appeler dans un clic : Safari refuse sinon de lancer l'analyse
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!ear.ctx && AC) ear.ctx = new AC();
+  if (ear.ctx && ear.ctx.state !== 'running') ear.ctx.resume().catch(() => {});
+}
+function connectAudio() {
+  if (ear.node) { ear.node.disconnect(); ear.node = null; }
+  const t = soundTrack();
+  if (!ear.ctx || !t || !LIVE.music) return;
+  const node = ear.node = ear.ctx.createMediaStreamSource(new MediaStream([t]));
+  if (!ear.taps) {
+    ear.taps = [['lowpass', 170, .7], ['bandpass', 1200, .5], ['highpass', 5000, .7]].map(([type, f, q]) => {
+      const b = ear.ctx.createBiquadFilter(), an = ear.ctx.createAnalyser();
+      b.type = type; b.frequency.value = f; b.Q.value = q; an.fftSize = 16384;
+      b.connect(an);
+      return { in: b, an, buf: new Float32Array(an.fftSize), env: 0, hist: [] };
+    });
+  }
+  ear.taps.forEach((b) => node.connect(b.in));
+  hush();
+}
+function hush() {                    // repart de zéro
+  ear.at = 0; ear.odf = []; ear.gaps = []; ear.period = 0; ear.prev = ear.prev2 = 0; ear.level = ear.slow = ear.fast = -90; ear.heard = 0; ear.bass = ear.floor = 0; ear.low = -72; ear.lo = -60; ear.hi = -40; ear.pulse = 0;
+  if (ear.taps) ear.taps.forEach((b) => { b.env = 0; b.hist = []; });
+}
+const dB = (x) => 20 * Math.log10(x + 1e-6);
+const WEIGHT = [1, .55, .25];
+function listen(now) {
+  if (!listening()) return;
+  if (ear.node && ear.ctx.state === 'running') {
+    const sr = ear.ctx.sampleRate, hop = Math.round(sr / 100), ct = ear.ctx.currentTime;
+    if (!ear.at) ear.at = ct;
+    const n = Math.min(Math.floor((ct - ear.at) * sr / hop), Math.floor(16384 / hop) - 1);
+    if (n > 0) {
+      const rest = Math.max(0, Math.round((ct - ear.at) * sr) - n * hop) % hop;
+      for (const b of ear.taps) b.an.getFloatTimeDomainData(b.buf);
+      for (let i = 0; i < n; i++) frame(16384 - rest - (n - i) * hop, hop, now - (n - 1 - i) * 10);
+      ear.at = ct - rest / sr;
+    }
+  }
+  if (LIVE.music) conduct(now);
+  showHud(now);
+}
+function frame(from, len, when) {
+  let flux = 0, sum = 0;
+  ear.taps.forEach((b, j) => {
+    let e = 0;
+    for (let i = from; i < from + len; i++) e += b.buf[i] * b.buf[i];
+    const v = Math.sqrt(e / len); sum += v * v;
+    b.env = Math.max(v, b.env * .86);
+    if (!j) ear.bass += (v * v - ear.bass) * .012;
+    const db = Math.max(-72, dB(b.env));
+    if (!j) {                          // force de la basse, de 0 à 1, par rapport aux creux et aux pointes récents
+      const e2 = dB(Math.max(v, 1e-4)); ear.low += (e2 - ear.low) * (e2 > ear.low ? .7 : .09);
+      ear.hi = Math.max(ear.low, ear.hi - .03); ear.lo = Math.min(ear.low, ear.lo + .03);
+      const range = Math.max(7, ear.hi - ear.lo), x = ear.level > -58 ? clamp((ear.low - ear.hi + range) / range, 0, 1) : 0, y = x * x;
+      ear.pulse += (y - ear.pulse) * (y > ear.pulse ? .5 : .12);
+    }
+    b.hist.push(db); if (b.hist.length > 5) b.hist.shift();
+    flux += WEIGHT[j] * clamp(db - b.hist[0], 0, 24);
+  });
+  const lv = dB(Math.sqrt(sum));
+  ear.level += (lv - ear.level) * (lv > ear.level ? .2 : .01);
+  ear.fast += (lv - ear.fast) * .02; ear.slow += (lv - ear.slow) * .0012;
+  if (ear.slow < -89) ear.slow = ear.fast = lv;
+  // Creux des graves : s'il remonte d'un coup, la musique « repart »
+  const low = 10 * Math.log10(ear.bass + 1e-7);
+  ear.floor = ear.odf.length < 150 || low < ear.floor ? low : ear.floor + .008;
+  ear.lift = low - ear.floor;
+  if (ear.level > -58) ear.heard = when;
+  waitMusic(lv, when);
+  // Seuil qui s'adapte aux 2 dernières secondes ; un coup = un sommet au-dessus du seuil
+  const o = ear.odf; let m = 0, q = 0;
+  for (const x of o) { m += x; q += x * x; }
+  m /= o.length || 1; const sd = Math.sqrt(Math.max(0, q / (o.length || 1) - m * m));
+  const p = ear.prev, peak = p >= flux && p > ear.prev2 && p > Math.max(5, m + 1.3 * sd);
+  ear.prev2 = p; ear.prev = flux;
+  o.push(flux); if (o.length > 200) o.shift();
+  const wait = ear.period ? Math.max(260, ear.period * .7) : 260;
+  if (peak && o.length > 60 && ear.level > -58 && when - ear.lastBeat > wait) {
+    const gap = when - ear.lastBeat; ear.lastBeat = when;
+    if (gap < 1600) {
+      let g = gap; while (g > 780) g /= 2; 
+      ear.gaps.push(g); if (ear.gaps.length > 12) ear.gaps.shift();
+      const s = [...ear.gaps].sort((x, y) => x - y), mid = s[s.length >> 1];
+      const agree = s.filter((x) => Math.abs(x - mid) < mid * .1).length / s.length;
+      ear.period = s.length >= 5 && agree > .55 ? mid : 0;
+    }
+    if (LIVE.music) onBeat(clamp((p - m) / (sd * 3 + 1), .5, 1.5), when);
+  }
+}
+
+/* --- Chef d'orchestre : décide quoi faire sur chaque coup --- */
+function onBeat(strength) {
+  const now = performance.now();
+  if (now < fx.busyUntil) return;
+  ear.beats++; fx.swayAt = -fx.swayAt;
+  const loud = clamp((ear.fast - ear.slow + 3) / 8, 0, 1);         // passage fort ou calme par rapport au morceau
+  fx.zoom = Math.max(fx.zoom, (.03 + .05 * loud) * strength * power());
+  if (ear.lift > 9 && now - ear.dropAt > 15000 || now - ear.since > 900 && now - ear.dropAt > 24000 && Math.random() < .05 * power()) { ear.dropAt = now; ear.since = now; edit(); return; }
+  if (ear.beats >= ear.nextChange && now - ear.since > 900) {
+    maybeGhost(now);
+    ear.beats = 0; ear.since = now;
+    ear.nextChange = Math.max(2, Math.round(any([4, 4, 8, 6]) * (1.35 - .6 * loud) / Math.sqrt(power())));
+    const pool = Math.random() < .3 + .45 * loud ? STRONG : CALM;
+    if (Math.random() < .55) transition(pool);
+    else { nextStyle(pool); hit(loud > .4 ? undefined : SOFT_HITS); }
+    fx.driftTo = Math.random() < .5 ? 0 : rnd(.08, .26) * power(); fx.driftSpeed = rnd(.4, 1.6);
+    if (Math.random() < .12 * power()) multiply(clamp((ear.period || 450) * 2, 500, 1100));
+  } else if (Math.random() < (.08 + .22 * loud) * power()) hit();
+}
+/* Musique sans batterie : on change en douceur, au fil du temps */
+function conduct(now) {
+  if (now < fx.busyUntil || now - ear.heard > 600 || now - ear.lastBeat < 5000 || now - ear.since < 7000) return;
+  ear.since = now; nextStyle(CALM); maybeGhost(now);
+  fx.driftTo = rnd(.05, .22); fx.driftSpeed = .35;
+}
+
+/* --- Pistolet mimé : index tendu ailleurs que vers le haut, pouce levé.
+   Le tir part au recul de la main ou quand le pouce s'abaisse. --- */
+const guns = { list: [], seen: -9999 };
+function aimOf(lm) {
+  const v = (a, b) => ({ x: (lm[b].x - lm[a].x) * W, y: (lm[b].y - lm[a].y) * H, z: (lm[b].z - lm[a].z) * W });
+  const len = (p) => Math.hypot(p.x, p.y, p.z), d = (a, b) => len(v(a, b));
+  const palm = d(0, 9);
+  if (palm < Math.min(W, H) * .035) return null;
+  const straight = (k) => d(k, k + 3) / (d(k, k + 1) + d(k + 1, k + 2) + d(k + 2, k + 3));
+  const folded = (k) => straight(k) < .8 || d(k + 3, 0) < d(k + 1, 0) * 1.05;
+  if (straight(5) < .88 || d(8, 0) < d(6, 0) * 1.08 || !folded(13) || !folded(17)) return null;
+  const f = v(5, 8), elev = Math.asin(clamp(-f.y / (len(f) || 1), -1, 1));
+  return { elev, palm, thumb: d(4, 5) / palm, up: lm[5].y * H - lm[4].y * H > palm * .3, toCam: -f.z > Math.hypot(f.x, f.y), fx: f.x, fy: f.y,
+    x: (lm[0].x + lm[5].x + lm[17].x) / 3 * W, y: (lm[0].y + lm[5].y + lm[17].y) / 3 * H, tip: { x: lm[8].x, y: lm[8].y } };
+}
+function watchGuns(hands, now) {
+  guns.list = guns.list.filter((g) => now - g.seen < 350);
+  for (const lm of hands) {
+    const a = aimOf(lm);
+    if (!a) continue;
+    a.t = now;
+    let g = guns.list.find((q) => q.seen !== now && Math.hypot(q.last.x - a.x, q.last.y - a.y) < a.palm * 2.5);
+    if (!g) {                          // pour « dégainer » : pouce levé, index qui ne pointe pas en l'air
+      if (!a.up || a.thumb < .55 || a.elev > .7) continue;
+      g = { since: now, shot: -9999, past: [] }; guns.list.push(g);
+    }
+    if (a.elev > .95 && now - g.shot > 500 && now - g.since > 500 && g.past.every((p) => p.elev > .8)) { g.seen = -9999; continue; }   // c'est devenu un index levé
+    g.past = g.past.filter((p) => now - p.t < 420); g.seen = now; g.last = a;
+    if (now - g.since > 220) guns.seen = now;
+    if (now - g.since > 220 && now - g.shot > 190 && fired(g, a, now)) {
+      g.shot = now; g.past = [];
+      const spread = () => rnd(-.09, .09), k = Math.hypot(a.fx, a.fy) || 1, far = Math.min(W, H) * rnd(.28, .5);
+      const aim = g.steady || a;       // la visée d'avant le recul
+      shoot(aim.toCam ? { x: aim.tip.x + spread(), y: aim.tip.y + spread() } : { x: aim.tip.x + aim.fx / Math.hypot(aim.fx, aim.fy || .01) * far / W + spread() * .6, y: aim.tip.y + aim.fy / k * far / H + spread() }, aim.tip);
+    }
+    g.past.push(a);
+  }
+}
+function fired(g, a, now) {
+  const near = g.past.filter((p) => now - p.t <= 230);
+  if (!near.length) return false;
+  const low = near.reduce((m, p) => p.y > m.y ? p : m), flat = near.reduce((m, p) => p.elev < m.elev ? p : m), open = g.past.reduce((m, p) => p.thumb > m.thumb ? p : m);
+  // Lever le bras n'est pas tirer : le premier tir part d'une main à peu près immobile.
+  const before = g.past.filter((p) => now - p.t > 60), series = now - g.shot < 1200;
+  const calm = series || (before.length > 1 && Math.hypot(before[0].x - before[before.length - 1].x, before[0].y - before[before.length - 1].y) < a.palm * .35);
+  g.steady = flat;
+  const kick = a.elev - flat.elev, lift = (low.y - a.y) / a.palm, thumb = open.thumb - a.thumb;
+  return (calm && (kick > .21 || lift > .5 || (kick > .15 && lift > .2))) || (thumb > .26 && a.thumb < open.thumb * .68);
+}
+
+/* --- Impacts : dessinés sur la « vitre », par-dessus tout le reste --- */
+const HOLE = 640, holeArt = [];
+function holeSprite(n) {
+  if (holeArt[n]) return holeArt[n];
+  const cv = newCanvas(HOLE, HOLE), c = cv.getContext('2d'), R = HOLE / 2;
+  c.translate(R, R); c.lineCap = c.lineJoin = 'round';
+  const arms = 11 + (Math.random() * 5 | 0), ang = [], ends = [];
+  for (let i = 0; i < arms; i++) { ang.push((i + rnd(-.32, .32)) * 2 * Math.PI / arms); ends.push(R * (Math.random() < .35 ? rnd(.75, .97) : rnd(.32, .62))); }
+  const at = (i, r) => { const g = ang[i % arms] + Math.sin(r * .045 + i * 2.3) * .05; return [Math.cos(g) * r, Math.sin(g) * r]; };
+  // éclats plus clairs entre les fissures
+  for (let i = 0; i < arms; i++) if (Math.random() < .55) {
+    const r1 = rnd(28, 60), r2 = Math.min(ends[i], ends[(i + 1) % arms]) * rnd(.45, .9);
+    c.fillStyle = `rgba(255,255,255,${rnd(.06, .2)})`; c.beginPath(); c.moveTo(...at(i, r1)); c.lineTo(...at(i, r2)); c.lineTo(...at(i + 1, r2)); c.lineTo(...at(i + 1, r1)); c.fill();
+  }
+  const crack = (pts, w) => { for (const [dx, col, k] of [[2.2, 'rgba(0,0,0,.55)', 1.5], [0, 'rgba(255,255,255,.95)', 1]]) { c.strokeStyle = col; c.lineWidth = w * k; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0] + dx, p[1] + dx)); c.stroke(); } };
+  for (let i = 0; i < arms; i++) {
+    for (let r = 20; r < ends[i]; r += 24) crack([at(i, r), at(i, Math.min(r + 24, ends[i]))], 3.6 * (1 - r / ends[i]) + .8);
+    if (Math.random() < .5) { const r = ends[i] * rnd(.4, .7), p = at(i, r), g = ang[i] + (Math.random() < .5 ? -1 : 1) * rnd(.4, .8), l = rnd(30, 80); crack([p, [p[0] + Math.cos(g) * l, p[1] + Math.sin(g) * l]], 1.5); }
+  }
+  for (const r of [48, 84, 135]) for (let i = 0; i < arms; i++) if (Math.random() < .72 && ends[i] > r && ends[(i + 1) % arms] > r) crack([at(i, r * rnd(.92, 1.08)), at(i + 1, r * rnd(.92, 1.08))], 1.8);
+  // verre pilé, puis le trou
+  for (let i = 0; i < 90; i++) { const g = rnd(0, 6.3), r = 17 + Math.abs(rnd(-1, 1) * rnd(0, 1)) * 34; c.fillStyle = `rgba(255,255,255,${rnd(.35, .95)})`; c.fillRect(Math.cos(g) * r, Math.sin(g) * r, rnd(1.5, 5), rnd(1.5, 5)); }
+  c.beginPath(); for (let i = 0; i < 14; i++) { const g = i / 14 * 6.283, r = rnd(15, 22); c.lineTo(Math.cos(g) * r, Math.sin(g) * r); } c.closePath();
+  c.fillStyle = '#050506'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2.5; c.stroke();
+  return (holeArt[n] = cv);
+}
+const glass = { holes: [], bits: [], muzzle: null, shards: null, count: 0, snap: newCanvas() };
+/* Positions gardées telles qu'on les voit à l'écran */
+const seenX = (x) => mirrored ? 1 - x : x;
+function shoot(at = { x: rnd(.25, .75), y: rnd(.2, .7) }, tip = null) {
+  const now = performance.now(), ok = at.x > .05 && at.x < .95;
+  // Une balle qui sortirait du cadre ricoche quelque part dans l'image, sinon on ne verrait rien
+  const x = seenX(ok ? at.x : rnd(.14, .86)), y = clamp(at.y, .1, .9);
+  if (glass.shards) return;
+  if (!glass.holes.length) glass.count = 0;
+  glass.count++;
+  glass.holes.push({ x, y, at: now, n: Math.random() * 5 | 0, rot: rnd(0, 6.3), size: rnd(.62, .95) });
+  glass.muzzle = tip ? { x: seenX(tip.x), y: tip.y, at: now, rot: rnd(0, 6) } : null;
+  for (let i = 0; i < 16; i++) { const g = rnd(0, 6.3), s = rnd(.15, .75); glass.bits.push({ x, y, vx: Math.cos(g) * s * H / W, vy: Math.sin(g) * s - .2, r: rnd(.003, .01), rot: rnd(0, 6), at: now }); }
+  kick('shake', .8 * power()); kick('zoom', .09 * power()); kick('rgb', .7);
+  if (glass.count >= 6) later(170, shatter);
+}
+/* Sixième balle : la vitre éclate et tombe, l'image du direct est derrière */
+function shatter() {
+  const last = glass.holes[glass.holes.length - 1] || { x: .5, y: .5 };
+  const s = glass.snap, k = Math.min(1, 1280 / Math.max(W, H)); s.width = Math.round(W * k); s.height = Math.round(H * k);
+  s.getContext('2d').drawImage(view, 0, 0, s.width, s.height);
+  const nx = W >= H ? 8 : 5, ny = W >= H ? 5 : 8, P = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + (i % nx ? rnd(-.38, .38) : 0)) / nx, (j + (j % ny ? rnd(-.38, .38) : 0)) / ny]);
+  const list = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = P[j * (nx + 1) + i], b = P[j * (nx + 1) + i + 1], c = P[(j + 1) * (nx + 1) + i], e = P[(j + 1) * (nx + 1) + i + 1];
+    for (const t of Math.random() < .5 ? [[a, b, c], [b, e, c]] : [[a, b, e], [a, e, c]]) {
+      const cx = (t[0][0] + t[1][0] + t[2][0]) / 3, cy = (t[0][1] + t[1][1] + t[2][1]) / 3, dx = cx - last.x, dy = cy - last.y, far = Math.hypot(dx, dy) + .08;
+      list.push({ t, cx, cy, vx: dx / far * rnd(.15, .5), vy: dy / far * rnd(.1, .4) - .25, spin: rnd(-3.5, 3.5), wait: far * .16 });
+    }
+  }
+  glass.shards = { list, at: performance.now() }; glass.holes = []; glass.count = 0;
+  flash(.6); kick('shake', 1.3 * power()); kick('zoom', .25);
+}
+const glassOn = () => glass.holes.length || glass.bits.length || glass.shards || glass.muzzle;
+function clearGlass() { glass.holes = []; glass.bits = []; glass.muzzle = glass.shards = null; glass.count = 0; }
+function drawGlass(c, swap) {
+  if (!glassOn()) return;
+  const now = performance.now(), m = Math.min(W, H);
+  c.save(); if (swap) { c.translate(W, 0); c.scale(-1, 1); }
+  glass.holes = glass.holes.filter((h) => now - h.at < 6000);
+  for (const h of glass.holes) {
+    const t = now - h.at, s = m * h.size * (t < 70 ? .55 + .45 * t / 70 : 1);
+    c.save(); c.globalAlpha = Math.min(1, (6000 - t) / 700); c.translate(h.x * W, h.y * H); c.rotate(h.rot); c.drawImage(holeSprite(h.n), -s / 2, -s / 2, s, s); c.restore();
+  }
+  if (glass.shards) {
+    const t = (now - glass.shards.at) / 1000, s = glass.snap;
+    for (const p of glass.shards.list) {
+      const q = Math.max(0, t - p.wait), y = p.vy * q + 1.9 * q * q;
+      if (p.cy + y > 1.25) continue;
+      c.save(); c.translate((p.cx + p.vx * q) * W, p.cy * H + y * H); c.rotate(p.spin * q); c.scale(1 - Math.min(.5, q * .4), 1);
+      c.beginPath(); for (const [x, yy] of p.t) c.lineTo((x - p.cx) * W, (yy - p.cy) * H); c.closePath();
+      c.save(); c.clip(); c.drawImage(s, -p.cx * W, -p.cy * H, W, H); c.restore();
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = m * .003; c.stroke(); c.restore();
+    }
+    if (t > 1.3) glass.shards = null;
+  }
+  glass.bits = glass.bits.filter((b) => now - b.at < 700);
+  c.fillStyle = 'rgba(255,255,255,.9)';
+  for (const b of glass.bits) {
+    const t = (now - b.at) / 1000, r = b.r * m;
+    c.save(); c.globalAlpha = 1 - t / .7; c.translate((b.x + b.vx * t) * W, (b.y + b.vy * t + 1.4 * t * t) * H); c.rotate(b.rot + t * 9);
+    c.beginPath(); c.moveTo(-r, r * .7); c.lineTo(r, r * .4); c.lineTo(0, -r); c.fill(); c.restore();
+  }
+  const z = glass.muzzle;
+  if (z) {                             // flamme au bout du doigt
+    const t = (now - z.at) / 110;
+    if (t >= 1) glass.muzzle = null;
+    else {
+      const r = m * .13 * (1 + t * .5);
+      c.save(); c.globalAlpha = 1 - t; c.globalCompositeOperation = 'lighter'; c.translate(z.x * W, z.y * H); c.rotate(z.rot);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#ffe08a'); g.addColorStop(.65, 'rgba(255,120,20,.7)'); g.addColorStop(1, 'rgba(255,60,0,0)');
+      c.fillStyle = g; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? r * .42 : r; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); c.restore();
+    }
+  }
+  c.restore();
+}
+
+/* --- Gestes --- */
+const GESTURES = [
+  { id: 'point', icon: '☝️', name: 'Index levé', does: 'Un edit complet, différent à chaque fois', run: () => edit() },
+  { id: 'vee', icon: '✌️', name: 'Signe V', does: 'Toi en 4, 9, 16, 25 ou 36 fois, en couleurs ou en ronde', run() { splitShow(); } },
+  { id: 'palm', icon: '✋', name: 'Main ouverte', does: 'Nouveau filtre au hasard', run() { transition([...STRONG, ...CALM]); } },
+  { id: 'finger', icon: '🖕', name: 'Doigt d’honneur', does: 'La caméra fonce sur ton doigt, avec ondes de choc', run: (at) => boom(at) },
+  { id: 'gun', icon: '💥', name: 'Pistolet', does: 'Avec le Mode pistolet. Main en pistolet, puis mime le recul : un impact par tir, et au 6e la vitre éclate', run: (at) => shoot(at) },
+  { id: 'horns', icon: '🤘', name: 'Signe rock', does: 'Tremblement, couleurs décalées et bugs d’image', run() {
+    const now = performance.now(); HITS.negative();
+    fx.queue = [0, 200, 400, 600, 800, 1000].map((d, i) => ({ at: now + d, run: i % 2 ? HITS.glitch : HITS.shake })); fx.busyUntil = now + 1200;
+  } },
+  { id: 'fist', icon: '✊', name: 'Poing fermé', does: 'Retour à l’image de départ', hold: 450, run: calmDown }
+];
+const gestureById = Object.fromEntries(GESTURES.map((g) => [g.id, g]));
+function readHand(lm) {
+  const w = W, h = H, d = (a, b) => Math.hypot((lm[a].x - lm[b].x) * w, (lm[a].y - lm[b].y) * h, (lm[a].z - lm[b].z) * w);
+  const palm = d(0, 9);
+  if (palm < Math.min(W, H) * .035) return null;                     // trop loin pour être sûr
+  const out = [5, 9, 13, 17].map((k) => {                            // doigt tendu : droit, et bout loin du poignet
+    const straight = d(k, k + 3) / (d(k, k + 1) + d(k + 1, k + 2) + d(k + 2, k + 3));
+    return straight > .9 && d(k + 3, 0) > d(k + 1, 0) * 1.12 ? 1 : straight < .8 || d(k + 3, 0) < d(k + 1, 0) ? 0 : .5;
+  });
+  const is = (...f) => f.every((x, i) => x === out[i]);
+  const rise = (lm[0].y - lm[9].y) * h, side = Math.abs(lm[0].x - lm[9].x) * w;
+  if (rise < side || rise < palm * .5) return null;                  // main dressée exigée : bras croisés ou main posée ne comptent pas
+  const long = [5, 9, 13, 17].filter((k, i) => out[i] === 1);         // les doigts tendus doivent aussi pointer vers le haut
+  if (long.some((k) => (lm[k].y - lm[k + 3].y) * h < Math.abs(lm[k].x - lm[k + 3].x) * w)) return null;
+  if (is(1, 0, 0, 0)) return 'point';
+  if (is(1, 1, 0, 0)) return 'vee';
+  if (is(0, 1, 0, 0)) return 'finger';
+  if (is(1, 0, 0, 1)) return 'horns';
+  if (is(1, 1, 1, 1)) return 'palm';
+  if (is(0, 0, 0, 0) && d(4, 9) < palm * .75) return 'fist';
+  return null;
+}
+/* De loin, une main est trop petite dans l'image entière : on cherche dans des carrés,
+   à tour de rôle, puis on reste sur celui où la main est apparue. */
+const zoneOf = { i: 0, miss: 0 };
+function handZone() {
+  const m = Math.min(W, H), L = Math.max(W, H), k = zoneOf.i, small = k > 2;
+  const side = small ? m * .6 : m, at = [.5, 0, 1][k % 3];
+  const along = (small ? clamp(at, .12, .88) : at) * (L - side), across = small ? (m - side) * .4 : 0;
+  const [x, y] = W >= H ? [along, across] : [across, along];
+  return { x: x / W, y: y / H, w: side / W, h: side / H };
+}
+const sign = { id: null, since: 0, n: 0, fired: null, lost: 0, last: 0, hands: 0 };
+function onHands(res) {
+  const now = performance.now(), z = AI.hands.region;
+  if (!watching()) return;
+  const all = (res.multiHandLandmarks || []).map((lm) => lm.map((p) => ({ x: z.x + p.x * z.w, y: z.y + p.y * z.h, z: p.z * z.w })));
+  if (all.length) zoneOf.miss = 0;
+  else if (++zoneOf.miss > 1 || !sign.hands || now - sign.hands > 600) { zoneOf.i = (zoneOf.i + 1) % 6; zoneOf.miss = 0; }
+  sign.hands = all.length ? now : sign.hands;
+  if (LIVE.gun) watchGuns(all, now);
+  if (!LIVE.hands) return;             // pistolet seul : les autres signes ne déclenchent rien
+  // Juste après un pistolet, une main qui remonte ou se referme n'est pas un autre geste
+  const ids = now - guns.seen < 900 ? [] : all.map(readHand).filter(Boolean);
+  const id = ids.find((x) => x !== 'fist') || ids[0] || null;
+  if (id !== sign.id) { sign.id = id; sign.since = now; sign.n = 0; }
+  sign.n++;
+  if (id === sign.fired && id) sign.lost = now;
+  if (sign.fired && now - sign.lost > 500) sign.fired = null;       // il faut baisser la main pour relancer le même geste
+  if (!id || id === sign.fired || sign.n < 3 || now - sign.since < (gestureById[id].hold || 160) || now - sign.last < 700 || (now < fx.busyUntil && id !== 'fist')) return;
+  sign.fired = id; sign.lost = sign.last = now;
+  const hand = all.find((lm) => readHand(lm) === id);
+  playGesture(gestureById[id], id === 'finger' && hand ? { x: hand[11].x, y: hand[11].y } : undefined);
+}
+function playGesture(g, at) {
+  if (performance.now() < fx.busyUntil && g.id !== 'fist') return;     // laisse finir l'edit en cours
+  g.run(at);
+  $('pop').textContent = g.icon;
+  $('pop').classList.remove('on'); void $('pop').offsetWidth; $('pop').classList.add('on');
+}
+
+/* --- Interface : l'étiquette et les gros emojis ne sont pas dans la vidéo --- */
+let hudShown = '';
+function showHud(now) {
+  const bits = []; let ok = true;
+  if (LIVE.music) {
+    const quiet = now - ear.heard > 2500;
+    if (quiet) ok = false;
+    bits.push(quiet ? '🎵 Je n’entends pas de musique, monte le son' : '🎵 ' + currentStyle().name);
+  }
+  if (watching()) {
+    const icon = (LIVE.hands ? '☝️' : '') + (LIVE.gun ? '💥' : '');
+    if (AI.hands.state !== 'ready') { ok = false; bits.push(icon + ' Préparation…'); }
+    else bits.push(icon + (now - sign.hands < 500 ? ' Main vue' : ' Montre ta main'));
+  }
+  const text = bits.join('   ');
+  if (text !== hudShown) { hudShown = text; $('hudText').textContent = text; }
+  $('hudDot').className = ok ? '' : 'off';
+  $('hudDot').style.transform = `scale(${1 + clamp(1 - (now - ear.lastBeat) / 180, 0, 1) * .7})`;
+}
+function showModes() {
+  $('musicBtn').setAttribute('aria-pressed', String(LIVE.music));
+  $('handsBtn').setAttribute('aria-pressed', String(LIVE.hands));
+  $('gunBtn').setAttribute('aria-pressed', String(LIVE.gun));
+  $('hud').hidden = !listening();
+}
+function setMode(key, on) {
+  if (recording) return;
+  LIVE[key] = on;
+  if (on) openEar();
+  if (key !== 'music') { AI.hands.state = AI.hands.state === 'failed' ? undefined : AI.hands.state; Object.assign(sign, { id: null, fired: null, n: 0, hands: 0 }); }
+  if (key === 'gun') Object.assign(guns, { list: [], seen: -9999 });
+  if (key === 'music') { echo.until = 0; echo.ended = performance.now() - 6000; ear.beats = 0; ear.nextChange = 4; ear.since = performance.now(); ear.heard = performance.now(); }
+  if (!on) key === 'gun' ? clearGlass() : calmDown();
+  if (on && key !== 'music' && (S.mask !== 'none' || S.bg !== 'none')) toast('Si l’image rame, retire le masque et le fond pendant ce mode.', 5000);
+  if (on) { warm.i = Math.min(warm.i, STYLES.length); quality = 0; }
+  showModes(); tuneMic();
+}
+$('musicBtn').addEventListener('click', () => setMode('music', !LIVE.music));
+$('handsBtn').addEventListener('click', () => setMode('hands', !LIVE.hands));
+$('gunBtn').addEventListener('click', () => setMode('gun', !LIVE.gun));
+document.addEventListener('pointerdown', () => { if (listening()) openEar(); });
+for (const g of GESTURES) {
+  const b = document.createElement('button');
+  b.className = 'gesture';
+  b.innerHTML = `<span>${g.icon}</span><div>${g.name}<small>${g.does}</small></div>`;
+  b.addEventListener('click', () => playGesture(g));
+  $('gestureList').append(b);
+}
+
+/* =====================================================================
+   PAROLES : cherchées sur LRCLIB (base libre) ou collées, calées sur la musique, dessinées dans l'image
+   ===================================================================== */
+const LY = { title: '', lines: [], synced: false, at: null, idx: -1, armed: false, base: -90, run: 0, hits: 0, armedAt: 0, shownIdx: -2, key: '', rate: 1 };
+function parseLyrics(text) {
+  const out = [], tag = /\[(\d+):(\d+(?:[.:]\d+)?)\]/g, sec = (m, s) => Number(m) * 60 + Number(String(s).replace(':', '.'));
+  const shift = Number((/\[offset:\s*([+-]?\d+)\]/i.exec(text) || [])[1] || 0) / 1000;
+  for (const raw of text.split(/\r?\n/)) {
+    const times = [...raw.matchAll(tag)].map((m) => sec(m[1], m[2]) - shift);
+    if (/^\s*\[[a-z#]+:.*\]\s*$/i.test(raw)) continue;                 // titre, artiste…
+    const body = raw.replace(tag, ''), words = [...body.matchAll(/<(\d+):(\d+(?:\.\d+)?)>\s*([^<]*)/g)].filter((m) => m[3].trim()).map((m) => ({ t: sec(m[1], m[2]) - shift, text: m[3].trim() }));
+    const clean = body.replace(/<[\d:.]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    for (const t of times) out.push({ t, text: clean, words: times.length === 1 && words.length ? words : null });
+    if (!times.length && clean) out.push({ t: null, text: clean, words: null });
+  }
+  const synced = out.filter((l) => l.t !== null);
+  if (synced.length > 1) return { lines: synced.sort((a, b) => a.t - b.t), synced: true };
+  return { lines: out.map((l) => ({ ...l, t: null })).filter((l) => l.text), synced: false };
+}
+function setLyrics(title, text) {
+  const p = parseLyrics(text);
+  if (!p.lines.length) return toast('Ces paroles sont vides.');
+  Object.assign(LY, { title, ...p, at: null, idx: -1, armed: false, shownIdx: -2, key: '', rate: 1 });
+  $('lyrTitle').textContent = title;
+  $('lyrHelp').textContent = p.synced
+    ? 'Touche « La musique démarre » pile au début du morceau. S’il est déjà lancé, touche la phrase que tu entends.'
+    : 'Ces paroles ne sont pas calées. Passe à la phrase suivante avec le bouton, au fil de la musique. L’appli retient le rythme pour la prochaine fois.';
+  const box = $('lyrLines'); box.textContent = '';
+  p.lines.forEach((l, i) => { const b = document.createElement('button'); b.textContent = l.text || '♪'; b.addEventListener('click', () => jumpTo(i)); box.append(b); });
+  $('lyrPlayer').hidden = false; $('lyrResults').textContent = ''; $('lyrMsg').textContent = '';
+  showLyrics();
+}
+const lyrTime = (now) => (now - LY.at) / 1000 * LY.rate;
+function jumpTo(i) {
+  const now = performance.now();
+  LY.armed = false;
+  if (LY.synced) {
+    const t = LY.lines[i].t + .15;     // le temps de réagir et de cliquer
+    LY.at = now - t * 1000 / LY.rate;
+  }
+  else {
+    if (LY.at === null) LY.at = now;
+    LY.idx = i; LY.lines[i].t = lyrTime(now); LY.lines[i].tapped = true;
+  }
+  showLyrics();
+}
+function startLyrics(at = performance.now()) { LY.armed = false; LY.at = at; LY.idx = -1; if (!LY.synced) LY.lines.forEach((l) => { l.t = null; }); showLyrics(); }
+function stopLyrics() {
+  // Paroles passées à la main jusqu'au bout : elles deviennent calées
+  if (!LY.synced && LY.lines.length > 1 && LY.lines.every((l) => l.t !== null) && LY.lines.every((l, i, a) => !i || l.t >= a[i - 1].t)) {
+    LY.synced = true; $('lyrHelp').textContent = 'Le rythme est retenu. La prochaine fois, touche « La musique démarre » au même moment que cette fois.';
+  }
+  LY.at = null; LY.idx = -1; LY.armed = false; showLyrics();
+}
+function nextLine() { if (LY.lines.length && !LY.synced) jumpTo(Math.min(LY.lines.length - 1, LY.idx + 1)); }
+function shiftLyrics(s) {              // s > 0 : les paroles arrivent plus tôt
+  if (LY.at === null || !LY.synced) return;
+  LY.at -= s * 1000 / LY.rate;
+  toast(s > 0 ? 'Paroles avancées' : 'Paroles retardées', 900);
+}
+function armLyrics() {
+  if (LY.armed) { LY.armed = false; return showLyrics(); }
+  if (!LIVE.music) { if (recording) return toast('Active le mode musique avant de filmer.'); setMode('music', true); }
+  Object.assign(LY, { at: null, idx: -1, armed: true, base: -90, run: 0, hits: 0, armedAt: performance.now() });
+  showLyrics();
+}
+/* Appelée pour chaque trame de 10 ms : départ quand un son net et continu succède au calme */
+function waitMusic(lv, when) {
+  if (!LY.armed) return;
+  if (when - LY.armedAt < 900) { LY.base = LY.base < -89 ? lv : LY.base + (lv - LY.base) * .05; return; }
+  if (lv > Math.max(LY.base + 9, -54)) { if (!LY.hits) LY.run = when; LY.hits++; }
+  else { LY.base += (lv - LY.base) * .01; if (LY.hits && (when - LY.run) / 10 > LY.hits * 1.35 + 6) LY.hits = 0; }
+  if (LY.hits > 45) startLyrics(LY.run);
+}
+function showLyrics() {
+  const on = LY.at !== null;
+  $('lyrGo').textContent = on ? 'Arrêter' : LY.synced ? '▶ La musique démarre' : '▶ Commencer';
+  $('lyrGo').classList.toggle('main', !on);
+  $('lyrWait').hidden = on || !LY.synced; $('lyrWait').textContent = LY.armed ? 'J’attends la musique… (annuler)' : 'Démarrer tout seul';
+  $('lyrNext').hidden = LY.synced; $('lyrShift').hidden = !on || !LY.synced;
+}
+function lineAt(time) { let i = -1; while (i + 1 < LY.lines.length && LY.lines[i + 1].t !== null && LY.lines[i + 1].t <= time) i++; return i; }
+/* Instants de chaque mot : ceux du fichier s'il les donne, sinon estimés d'après la longueur des mots */
+function wordsOf(line, end) {
+  if (line.words) return line.words;
+  const words = line.text.split(' ').filter(Boolean), weight = words.map((w) => w.length + 2), all = weight.reduce((a, b) => a + b, 0);
+  const span = Math.min((end - line.t) * .88, all * .1 + .5); let done = 0;
+  return words.map((text, i) => { const t = line.t + span * done / all; done += weight[i]; return { text, t }; });
+}
+const LYR_COLORS = ['#ffe14d', '#ff5fa8', '#4de1ff', '#7dff7a', '#ff9d4d'];
+const LYR_FONTS = {
+  net: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', affiche: 'Impact, "Arial Narrow", sans-serif',
+  ronde: '"Arial Rounded MT Bold", ui-rounded, sans-serif', feutre: '"Marker Felt", "Chalkboard SE", cursive'
+};
+function drawLyrics(c) {
+  if (LY.at === null) return;
+  const now = performance.now(), time = lyrTime(now), i = LY.synced ? lineAt(time) : LY.idx;
+  if (i !== LY.shownIdx) {
+    LY.shownIdx = i;
+    const box = $('lyrLines'); [...box.children].forEach((b, k) => b.classList.toggle('on', k === i));
+    if (i >= 0 && !box.closest('.page').hidden) box.scrollTop = box.children[i].offsetTop - box.offsetTop - box.clientHeight / 2;
+  }
+  const line = LY.lines[i];
+  if (!line || !line.text) return;
+  const next = LY.synced && LY.lines[i + 1], end = next ? next.t : line.t + 5;
+  if (LY.synced && time > Math.max(line.t + 9, Math.min(end, line.t + 9))) return;
+  const words = wordsOf(line, end), m = Math.min(W, H), max = W * (S.lyrSize > 100 ? .92 : .8), color = LYR_COLORS[i % LYR_COLORS.length];
+  let cur = 0; while (cur + 1 < words.length && words[cur + 1].t <= time) cur++;
+  const y0 = H * S.lyrY / 100, pulse = 1 + fx.bass * .1;
+  const LYR_FONT = LYR_FONTS[S.lyrFont] || LYR_FONTS.net, scale = S.lyrSize / 100;
+  c.save(); c.textBaseline = 'middle'; c.lineJoin = 'round';     // pas d'ombre floue : trop lourde pour un téléphone
+  const put = (text, x, y, size, fill) => { c.lineWidth = size * .16; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); };
+  if (S.lyrStyle === 'mots') {         // un ou deux mots à la fois, en très grand
+    const groups = []; words.forEach((w, k) => { const g = groups[groups.length - 1]; if (g && g.text.length + w.text.length < 9 && g.n < 2) { g.text += ' ' + w.text; g.n++; } else groups.push({ text: w.text, t: w.t, n: 1 }); });
+    let g = 0; while (g + 1 < groups.length && groups[g + 1].t <= time) g++;
+    const age = Math.max(0, time - groups[g].t), pop = 1 + .35 * Math.exp(-age * 14), text = groups[g].text.toLocaleUpperCase();
+    let size = m * .17 * scale; c.font = `900 ${size}px ${LYR_FONT}`; c.textAlign = 'center';
+    size *= Math.min(1, max / c.measureText(text).width); c.font = `900 ${size}px ${LYR_FONT}`;
+    c.translate(W / 2, clamp(y0, size * .6, H - size * .6)); c.rotate((g % 2 ? 1 : -1) * .025); c.scale(pop * pulse, pop * pulse);
+    put(text, 0, 0, size, g % 2 ? color : '#fff');
+  } else {                             // karaoké : la phrase entière, les mots s'allument
+    let size = m * .078 * scale, rows;
+    for (;; size *= .88) {             // trois lignes au plus, et jamais plus haut que la moitié de l'image
+      c.font = `800 ${size}px ${LYR_FONT}`; rows = [[]]; let x = 0; const gap = size * .28;
+      words.forEach((w, k) => { const l = c.measureText(w.text).width; if (x && x + l > max) { rows.push([]); x = 0; } rows[rows.length - 1].push({ text: w.text, k, x, l }); x += l + gap; });
+      if ((rows.length <= 3 && rows.length * size * 1.25 < H * .5 && rows.every((r) => r[r.length - 1].x + r[r.length - 1].l <= max * 1.02)) || size < m * .02) break;
+    }
+    c.textAlign = 'center';
+    const lh = size * 1.25, tall = lh * rows.length; c.translate(W / 2, clamp(y0, tall / 2 + H * .015, H - tall / 2 - H * .015)); c.scale(pulse, pulse);
+    const age = LY.synced ? time - line.t : (now - LY.at) / 1000 - line.t; c.globalAlpha = clamp(age * 8, .15, 1);
+    rows.forEach((r, j) => {
+      const w = r[r.length - 1].x + r[r.length - 1].l;
+      for (const q of r) {
+        const here = q.k === cur, k = here ? 1 + .14 * Math.exp(-Math.max(0, time - words[cur].t) * 9) : 1;
+        c.save(); c.translate(q.x + q.l / 2 - w / 2, (j - (rows.length - 1) / 2) * lh); c.scale(k, k);
+        put(q.text, 0, 0, size, here ? color : q.k < cur ? '#fff' : 'rgba(255,255,255,.62)'); c.restore();
+      }
+    });
+  }
+  c.restore();
+}
+/* --- Recherche --- */
+let lyrRun = 0;
+async function searchLyrics() {
+  const q = $('lyrQuery').value.trim(), run = ++lyrRun, box = $('lyrResults');
+  if (!q) return;
+  box.textContent = ''; $('lyrMsg').textContent = 'Recherche…';
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q), { signal: stop.signal, headers: { 'Lrclib-Client': 'Live Edit iPhone' } });
+    if (r.status === 429) { $('lyrMsg').textContent = 'Trop de recherches d’un coup. Attends une minute, puis réessaie.'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const list = await r.json();
+    if (run !== lyrRun) return;
+    const good = list.filter((x) => x && (x.syncedLyrics || x.plainLyrics)).sort((a, b) => !!b.syncedLyrics - !!a.syncedLyrics).slice(0, 8);
+    $('lyrMsg').textContent = good.length ? 'Choisis la version dont la durée correspond à ta musique.' : 'Rien trouvé. Essaie avec le titre et l’artiste, ou colle les paroles plus bas.';
+    for (const x of good) {
+      const b = document.createElement('button'), d = Math.round(x.duration || 0), small = document.createElement('small');
+      b.className = 'hit'; b.textContent = `${x.trackName || x.name} · ${x.artistName}`;
+      small.textContent = `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')} · ${x.syncedLyrics ? 'calées sur la musique' : 'pas calées'}`;
+      b.append(small); b.addEventListener('click', () => setLyrics(`${x.trackName || x.name} · ${x.artistName}`, x.syncedLyrics || x.plainLyrics)); box.append(b);
+    }
+  } catch (e) {
+    console.warn(e);
+    if (run === lyrRun) $('lyrMsg').textContent = 'La recherche n’a pas répondu. Vérifie ta connexion et réessaie, ou colle les paroles plus bas.';
+  } finally { clearTimeout(timer); }
+}
+$('lyrForm').addEventListener('submit', (e) => { e.preventDefault(); $('lyrQuery').blur(); searchLyrics(); });
+$('lyrUse').addEventListener('click', () => { if ($('lyrPaste').value.trim()) setLyrics('Mes paroles', $('lyrPaste').value); });
+$('lyrGo').addEventListener('click', () => { LY.at !== null ? stopLyrics() : LY.synced ? startLyrics() : (startLyrics(), nextLine()); });
+$('lyrWait').addEventListener('click', armLyrics);
+$('lyrNext').addEventListener('click', nextLine);
+$('lyrLate').addEventListener('click', () => shiftLyrics(-.25));
+$('lyrEarly').addEventListener('click', () => shiftLyrics(.25));
+
+/* =====================================================================
    12. IPHONE : clavier, zoom involontaire, installation, hors connexion
    ===================================================================== */
 if (window.visualViewport) {
   const fit = () => {
-    const vv = window.visualViewport, typing = document.activeElement === $('textInput') && innerHeight - vv.height > 120;
+    const vv = window.visualViewport, typing = document.activeElement.matches('input:not([type=range]), textarea') && innerHeight - vv.height > 120;
     document.body.classList.toggle('typing', typing);
     document.body.style.height = typing ? vv.height + 'px' : '';
     document.body.style.top = typing ? vv.offsetTop + 'px' : '';
   };
   for (const ev of ['resize', 'scroll']) window.visualViewport.addEventListener(ev, fit);
-  $('textInput').addEventListener('blur', () => setTimeout(fit, 50));
+  document.addEventListener('focusout', () => setTimeout(fit, 50));
 }
-view.addEventListener('pointerdown', () => $('textInput').blur());
+view.addEventListener('pointerdown', () => document.activeElement.blur());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -1372,7 +2508,7 @@ if (!styleById[S.style]) S.style = 'normal';
 if (!MASK_ART[S.mask]) S.mask = 'none';
 if (!SPAWN[S.sticker]) S.sticker = 'none';
 if (!bgById[S.bg] || S.bg === 'image') S.bg = 'none';   // l'image perso n'est pas mémorisée
-refresh(); openTab('style'); setPanel(S.panel);
+refresh(); openTab('auto'); setPanel(S.panel);
 applyFormat();
 if (initGL()) { requestAnimationFrame(loop); startCamera(); }
 else showError("Ce navigateur n'a pas l'accélération graphique (WebGL), nécessaire pour les effets.");
