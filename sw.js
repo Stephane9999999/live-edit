@@ -1,8 +1,8 @@
 /* Garde l'appli dans le téléphone pour l'ouvrir vite, même sans réseau.
    La page est toujours demandée au réseau d'abord ; les modèles, gros et figés, viennent du cache. */
-const SHELL = 'live-edit-shell-2', MODELS = 'live-edit-models-1';
+const SHELL = 'live-edit-shell-3', MODELS = 'live-edit-models-1';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', 'manifest.webmanifest', 'thumbs.jpg', 'icons/icon-180.png'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', 'manifest.webmanifest', 'thumbs.jpg', 'ai-worker.js', 'icons/icon-180.png'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('live-edit-') && k !== SHELL && k !== MODELS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

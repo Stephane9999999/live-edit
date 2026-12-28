@@ -121,6 +121,8 @@
   [aria-pressed=true] > .switch { background: #30c552; }
   [aria-pressed=true] > .switch::after { transform: translateX(18px); }
   .gesture { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border-radius: 12px; text-align: left; }
+  .signrow { display: flex; align-items: center; gap: 4px; } .signrow .gesture { flex: 1; min-width: 0; }
+  .signsw { flex: 0 0 auto; padding: 8px; border-radius: 12px; } .signsw .switch { display: block; } .signsw:disabled, .signsw.idle { opacity: .5; }
   .gesture:hover { background: var(--raise); }
   .gesture span { font-size: 26px; width: 34px; text-align: center; }
   .gesture small { display: block; color: var(--dim); font-size: 13px; }
@@ -246,11 +248,16 @@
     <button class="tab" role="tab" data-tab="settings">Réglages</button>
   </div>
   <div class="page" data-page="auto">
-    <button class="mode" id="musicBtn" aria-pressed="false"><span>🎵</span><span><b>Mode musique</b><small>Les filtres et les zooms suivent la musique</small></span><span class="switch"></span></button>
+    <button class="mode" id="musicBtn" aria-pressed="false"><span>🎵</span><span><b>Mode musique</b><small>Filtres et effets au hasard, en rythme</small></span><span class="switch"></span></button>
+    <button class="mode" id="bassBtn" aria-pressed="false"><span>🔊</span><span><b>Mode basses</b><small>Un nouveau filtre à chaque coup de basse</small></span><span class="switch"></span></button>
     <button class="mode" id="handsBtn" aria-pressed="false"><span>☝️</span><span><b>Mode gestes</b><small>Un signe de la main lance un effet</small></span><span class="switch"></span></button>
     <button class="mode" id="gunBtn" aria-pressed="false"><span>💥</span><span><b>Mode pistolet</b><small>Mime un tir : l’impact apparaît dans l’image</small></span><span class="switch"></span></button>
+    <button class="mode" id="blastBtn" aria-pressed="false"><span>🔥</span><span><b>Mode explosion</b><small>Fais un grand clap de mains, et ça explose</small></span><span class="switch"></span></button>
     <div class="set" data-opt="power"><span>Intensité des effets</span><button class="chip" data-v="soft">Doux</button><button class="chip" data-v="mid">Normal</button><button class="chip" data-v="wild">Fou</button></div>
-    <div class="set" data-opt="ghost"><span>Traînée au hasard, en mode musique</span><button class="chip" data-v="oui">Oui</button><button class="chip" data-v="non">Non</button></div>
+    <div class="set" data-opt="zoom"><span>Zooms automatiques</span><button class="chip" data-v="oui">Oui</button><button class="chip" data-v="non">Non</button></div>
+    <div class="set" data-opt="track"><span>La caméra te suit</span><button class="chip" data-v="non">Non</button><button class="chip" data-v="tete">Tête</button><button class="chip" data-v="corps">Corps</button></div>
+    <div class="set" data-opt="ghost"><span>Traînée au hasard, avec la musique</span><button class="chip" data-v="oui">Oui</button><button class="chip" data-v="non">Non</button></div>
+    <p class="note">Choisis les signes que tu veux. Ceux du Mode gestes marchent quand il est allumé.</p>
     <div id="gestureList"></div>
     <p class="note">Touche un geste pour essayer son effet. Les modes marchent seuls ou ensemble. Active-les avant de filmer.</p>
     <p class="note">Le mode musique écoute par le micro. Le plus sûr est de jouer la musique sur un autre appareil, comme une enceinte ou un ordinateur : l’iPhone peut couper ou baisser sa propre musique quand le micro s’ouvre.</p>
@@ -329,11 +336,13 @@ const newCanvas = (w = 1, h = 1) => Object.assign(document.createElement('canvas
    ===================================================================== */
 const DEFAULTS = {
   style: 'normal', amounts: {}, mask: 'none', bg: 'none', sticker: 'none',
-  format: 'auto', size: 'auto', panel: false, power: 'mid', lyrStyle: 'kara', lyrY: 80, lyrSize: 100, lyrFont: 'net', ghost: 'oui', mirror: '1', delay: '3', mic: '1',
+  format: 'auto', size: 'auto', panel: false, power: 'mid', lyrStyle: 'kara', lyrY: 80, lyrSize: 100, lyrFont: 'net', ghost: 'oui', zoom: 'oui', track: 'non', signsOff: [], mirror: '1', delay: '3', mic: '1',
   text: '', textColor: '#ffffff', textSize: 8, textX: 0.5, textY: 0.82
 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('live-edit') || '{}') }; } catch (e) {}
+if (!['non', 'tete', 'corps'].includes(S.track)) S.track = 'non';
+if (!Array.isArray(S.signsOff)) S.signsOff = [];
 if (S.ghost !== 'non') S.ghost = 'oui';
 if (S.version !== 2) { S.version = 2; S.format = 'auto'; }   // l'ancien réglage 9:16 par défaut n'était pas un choix
 if (!['auto', '720', '1080'].includes(S.size)) S.size = 'auto';
@@ -361,8 +370,8 @@ function toast(msg, ms = 2600) {
 }
 
 /* Modes mains libres : éteints à chaque ouverture, rien ne tourne sans être choisi */
-const LIVE = { music: false, hands: false, gun: false };
-const watching = () => LIVE.hands || LIVE.gun;                    // la caméra cherche des mains
+const LIVE = { music: false, bass: false, hands: false, gun: false, blast: false };
+const watching = () => LIVE.hands || LIVE.gun || LIVE.blast;                    // la caméra cherche des mains
 const listening = () => LIVE.music || watching();
 let autoStyle = null;         // filtre posé par un mode automatique, par-dessus le style choisi à la main
 const currentStyle = () => styleById[autoStyle || S.style];
@@ -535,6 +544,8 @@ let gl = null, programs = {}, T = {}, maskReady = false, bgImage = null;
 function initGL() {
   gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!gl) return false;
+  gl.parallel = gl.getExtension('KHR_parallel_shader_compile');
+  for (const k in brewing) delete brewing[k];
   programs = {}; T = {}; maskReady = false; warm.i = 0; past.pool = [];
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -566,31 +577,43 @@ function sizeTarget(t, w, h) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
   t.w = w; t.h = h;
 }
-function sizeTargets() {
-  glCanvas.width = W; glCanvas.height = H;
+/* Finesse du calcul des effets : peut baisser même en filmant, sans changer la taille de la vidéo */
+const SHARP = [1, .78, .6];
+let sharp = 0, glW = 4, glH = 4;
+function sizeTargets(fine = SHARP[sharp]) {
+  glW = Math.max(4, Math.round(W * fine / 4) * 4); glH = Math.max(4, Math.round(H * fine / 4) * 4);
+  glCanvas.width = glW; glCanvas.height = glH;
   if (!gl) return;
-  sizeTarget(T.src, W, H); sizeTarget(T.bg, W, H); sizeTarget(T.fx, W, H); sizeTarget(T.trailA, W, H); sizeTarget(T.trailB, W, H);
+  for (const k of ['src', 'bg', 'fx', 'trailA', 'trailB']) sizeTarget(T[k], glW, glH);
   fx.freeze = 0; fx.replay = null; fx.trailOn = false; base = null; past.list = []; past.size = '';
-  sizeTarget(T.blurA, W >> 2, H >> 2); sizeTarget(T.blurB, W >> 2, H >> 2);
+  sizeTarget(T.blurA, glW >> 2, glH >> 2); sizeTarget(T.blurB, glW >> 2, glH >> 2);
 }
 function upload(t, source) {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, t.tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 }
-function program(key, frag) {
-  if (programs[key]) return programs[key];
-  const p = gl.createProgram();
+/* La carte graphique prépare les filtres de son côté ; on ne lit le résultat qu'une fois prêt, pour ne pas figer l'image */
+const brewing = {};
+function brew(key, frag) {
+  const p = gl.createProgram(), shaders = [];
   const add = (type, src) => {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src); gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(key, gl.getShaderInfoLog(sh));
-    gl.attachShader(p, sh);
+    gl.attachShader(p, sh); shaders.push(sh);
   };
   add(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}');
   add(gl.FRAGMENT_SHADER, HEAD + frag);
   gl.bindAttribLocation(p, 0, 'p');
   gl.linkProgram(p);
+  return (brewing[key] = { p, shaders });
+}
+const brewed = (key) => !gl.parallel || gl.getProgramParameter(brewing[key].p, gl.parallel.COMPLETION_STATUS_KHR);
+function program(key, frag) {
+  if (programs[key]) return programs[key];
+  const { p, shaders } = brewing[key] || brew(key, frag);
+  delete brewing[key];
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) console.error(key, ...shaders.map((sh) => gl.getShaderInfoLog(sh)), gl.getProgramInfoLog(p));
   gl.useProgram(p);
   const u = {};
   for (const n of ['s', 'b', 'm', 'g2', 'r', 'crop', 'off', 't', 'a', 'w1', 'w2', 'w3', 'w4']) u[n] = gl.getUniformLocation(p, n);
@@ -601,7 +624,7 @@ function program(key, frag) {
 function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0], w1, w2, w3, w4 } = {}) {
   gl.useProgram(prog.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
-  w = w || (target ? target.w : W); h = h || (target ? target.h : H);
+  w = w || (target ? target.w : glW); h = h || (target ? target.h : glH);
   gl.viewport(0, 0, w, h);
   textures.forEach((t, i) => { if (t) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.tex); } });
   gl.uniform2f(prog.u.r, w, h);
@@ -613,6 +636,63 @@ function pass(prog, target, textures, { w, h, a = 1, crop = [1, 1], off = [0, 0]
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 /* Recadrage « cover » : remplit le format choisi sans déformer */
+/* --- Suivi : un cadre plus petit que l'image, qui glisse pour te garder dedans ---
+   Les analyses se font sur l'image entière, donc on te retrouve même hors du cadre.
+   Leurs positions sont ensuite ramenées dans le cadre par inFrame(). */
+const frameBox = { x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, at: 0, body: null, bodyAt: -9999, faceAt: -9999, goal: null };
+const framed = () => frameBox.s < 1;
+const inFrame = (p) => framed() ? { ...p, x: (p.x - frameBox.x) / frameBox.s, y: (p.y - frameBox.y) / frameBox.s } : p;
+function wantedFrame(now) {
+  const b = frameBox, wide = W >= H;
+  if (S.track === 'tete' && face && now - faceSeen < 700) {
+    b.faceAt = now;
+    const tall = Math.hypot((face.chin.x - face.top.x) * W, (face.chin.y - face.top.y) * H) / H;
+    b.head = clamp(tall / (wide ? .4 : .3), .42, .8);
+    return { x: face.nose.x, y: face.nose.y, s: b.head, up: .47 };
+  }
+  if (b.body && now - b.bodyAt < 900) {
+    // De dos ou de trop loin, le visage n'est plus trouvé : le haut de la silhouette le remplace
+    if (S.track === 'tete') return { x: b.body.headX, y: b.body.top + b.body.tall * .14, s: b.body.top < .04 ? .92 : b.head || .7, up: .47 };      // tête coupée en haut : inutile de serrer
+    const s = clamp(Math.max(b.body.tall / .86, b.body.wide / .8), .55, .84);
+    return { x: b.body.x, y: b.body.top, s, up: .1 };
+  }
+  return null;
+}
+/* Ressort sans rebond : part et s'arrête en douceur, jamais d'à-coup */
+function glide(k, v, goal, time, dt) {
+  const w = 2 / time, e = Math.exp(-w * dt), d = frameBox[k] - goal, t = (frameBox[v] + w * d) * dt;
+  frameBox[v] = (frameBox[v] - w * t) * e; frameBox[k] = goal + (d + t) * e;
+}
+function stepFrame(now) {
+  const b = frameBox, dt = Math.min(.1, (now - b.at) / 1000); b.at = now;
+  if (S.track === 'non' && !framed()) return;
+  const want = S.track === 'non' ? null : wantedFrame(now);
+  if (want) {
+    b.seen = now;
+    const g = b.goal, near = (want.s / (g ? g.s : 1)), s = g && near > .9 && near < 1.12 ? g.s : want.s;      // la taille ne change que pour un vrai écart
+    b.goal = { x: want.x, y: want.y, s, up: want.up };
+  } else if (S.track === 'non' || now - (b.seen || 0) > 1800) b.goal = null;                                // personne : retour à l'image entière
+  const g = b.goal, slow = S.track === 'corps' ? 1.25 : 1;
+  glide('s', 'vs', g ? g.s : 1, .8, dt); b.s = clamp(b.s, .4, 1);
+  let x = g ? g.x - b.s / 2 : (1 - b.s) / 2, y = g ? g.y - b.s * g.up : (1 - b.s) / 2;
+  x = clamp(x, 0, 1 - b.s); y = clamp(y, 0, 1 - b.s);
+  glide('x', 'vx', x, .24 * slow, dt); glide('y', 'vy', y, .42 * slow, dt);
+  b.x = clamp(b.x, 0, 1 - b.s); b.y = clamp(b.y, 0, 1 - b.s);
+  if (!g && b.s > .998) Object.assign(b, { x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0 });
+}
+/* Où est la silhouette : lue sur une copie minuscule du masque */
+const spotCanvas = newCanvas(64, 64), spotCtx = spotCanvas.getContext('2d', { willReadFrequently: true });
+function findBody(mask, now) {
+  spotCtx.clearRect(0, 0, 64, 64); spotCtx.drawImage(mask, 0, 0, 64, 64);
+  const px = spotCtx.getImageData(0, 0, 64, 64).data, rows = new Float32Array(64), cols = new Float32Array(64); let n = 0;
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4, a = px[i + 3] * px[i] > 32000 ? 1 : 0; rows[y] += a; cols[x] += a; n += a; }
+  if (n < 60) return;
+  const at = (list, part) => { let t = 0; for (let i = 0; i < 64; i++) { t += list[i]; if (t >= n * part) return (i + .5) / 64; } return 1; };
+  const top = at(rows, .015), low = at(rows, .985), tall = low - top; let hx = 0, hn = 0;
+  for (let y = Math.floor(top * 64); y < (top + tall * .2) * 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; if (px[i + 3] * px[i] > 32000) { hx += x + .5; hn++; } }
+  frameBox.body = { x: at(cols, .5), top, tall, wide: at(cols, .97) - at(cols, .03), headX: hn ? hx / hn / 64 : at(cols, .5) }; frameBox.bodyAt = now;
+}
+const seeksBody = () => S.track === 'corps' || (S.track === 'tete' && performance.now() - faceSeen > 700);
 function cover(sw, sh, dw = W, dh = H) {
   const k = Math.min(sw / dw, sh / dh);
   const cx = (dw * k) / sw, cy = (dh * k) / sh;
@@ -643,14 +723,19 @@ function remember() {
   }
   const t = past.list.length < PAST ? past.pool[past.list.length] : past.list.shift();
   pass(program('crop', FRAG.crop), t, [base]);
-  t.face = face; past.list.push(t);
+  t.face = faceInFrame(); past.list.push(t);
 }
-/* Un mode vient d'être allumé : les filtres sont préparés un par un, une image sur trois.
+/* Un mode vient d'être allumé : les filtres sont préparés un par un, une image sur trois, et lancés un peu d'avance.
    Tant qu'aucun mode n'est allumé, rien n'est préparé. */
 const warm = { i: 0, turn: 0 };
 function warmUp() {
   if (!listening() || warm.i > STYLES.length || recording || ++warm.turn % 3) return;
-  if (warm.i === STYLES.length) { fxPass(T.fx, null, 4, 4); if (LIVE.gun) for (let n = 0; n < 5; n++) holeSprite(n); }
+  const start = (key, frag) => programs[key] || brewing[key] || brew(key, frag);
+  if (!warm.i) start('fx', FRAG.fx);
+  for (const st of STYLES.slice(warm.i, warm.i + 4)) start(...recipe(st));
+  const next = warm.i === STYLES.length ? 'fx' : recipe(STYLES[warm.i])[0];
+  if (brewing[next] && !brewed(next)) return;
+  if (warm.i === STYLES.length) { fxPass(T.fx, null, 4, 4); if (LIVE.gun) for (let n = 0; n < 5; n++) holeSprite(n); if (LIVE.blast) puffs(); }
   else drawStyle(STYLES[warm.i], 1, 4, 4, T.fx);
   warm.i++;
 }
@@ -667,7 +752,11 @@ function prepareBase() {
   if (base && performance.now() < fx.freeze) return;      // arrêt sur image
   if (cameraLive()) {                 // sinon (changement de caméra) on garde la dernière image
     upload(T.video, video);
-    pass(program('crop', FRAG.crop), T.src, [T.video], cover(video.videoWidth, video.videoHeight));
+    stepFrame(performance.now());
+    const cut = cover(video.videoWidth, video.videoHeight), b = frameBox;
+    // (les textures se lisent de bas en haut)
+    cut.off = [cut.off[0] + b.x * cut.crop[0], cut.off[1] + (1 - b.y - b.s) * cut.crop[1]]; cut.crop = cut.crop.map((k) => k * b.s);
+    pass(program('crop', FRAG.crop), T.src, [T.video], cut);
   }
   base = T.src;
   const bg = bgById[S.bg];
@@ -679,18 +768,17 @@ function prepareBase() {
   }
   remember();
 }
-function drawStyle(style, amount, w = W, h = H, target = null) {
+const recipe = (style) => [style.kaleido ? 'normal' : style.id,
+  `void main(){vec3 o=texture2D(s,v).rgb,c=o;${style.code} gl_FragColor=vec4(sn(${style.direct ? 'c' : 'mix(o,c,a)'}),1.);}`];
+function drawStyle(style, amount, w = glW, h = glH, target = null) {
   if (style.blur) blurInto(base, style.blur, 2);
-  const end = style.direct ? 'c' : 'mix(o,c,a)';
-  const prog = program(style.kaleido ? 'normal' : style.id,
-    `void main(){vec3 o=texture2D(s,v).rgb,c=o;${style.code} gl_FragColor=vec4(sn(${end}),1.);}`);
-  pass(prog, target, [base, T.blurB], { w, h, a: amount });
+  pass(program(...recipe(style)), target, [base, T.blurB], { w, h, a: amount });
 }
 /* Style en cours + effets d'edit éventuels, vers le canvas WebGL */
 function fxPass(from, target, w, h) {
   const neg = fx.negative > performance.now() ? 1 : 0;
   pass(program('fx', FRAG.fx), target, [from, T.trailB], { w, h, a: (fx.rgb + Math.max(0, fx.bass - .45) * .5) * .022, crop: [fx.glitch, neg], off: [fx.blur * .22, 0],
-    w1: [fx.panX, fx.panY, fx.spin, 1 + fx.out], w2: [fx.wave, fx.slice, fx.mbX, fx.mbY], w3: [fx.trailOn ? fx.trail : 0, fx.edge, fx.leak, fx.tint], w4: [fx.waveX, 1 - fx.waveY, (performance.now() - fx.waveAt) / 420, shock()] });
+    w1: [fx.panX, fx.panY, fx.spin, 1 + (S.zoom === 'oui' ? fx.out : 0)], w2: [fx.wave, fx.slice, fx.mbX, fx.mbY], w3: [fx.trailOn ? fx.trail : 0, fx.edge, fx.leak, fx.tint], w4: [fx.waveX, 1 - fx.waveY, (performance.now() - fx.waveAt) / 420, shock()] });
 }
 const shock = () => { const p = (performance.now() - fx.waveAt) / 620; return p >= 0 && p < 1 ? 1 - p : 0; };
 const warped = () => fx.panX || fx.panY || fx.spin || fx.out > .01 || fx.slice > .02;
@@ -698,7 +786,7 @@ function drawLook() {
   warmUp();
   const st = comparing ? styleById.normal : currentStyle(), trail = fx.trail > .02;
   const on = !comparing && (trail || warped() || fx.rgb > .02 || fx.bass > .5 || shock() || fx.glitch > .02 || fx.blur > .02 || fx.wave > .02 || fx.edge > .02 || fx.leak > .02 || fx.negative > performance.now());
-  drawStyle(st, amountOf(st.id), W, H, on ? T.fx : null);
+  drawStyle(st, amountOf(st.id), glW, glH, on ? T.fx : null);
   if (!on) { fx.trailOn = false; return; }
   if (!trail) { fx.trailOn = false; return fxPass(T.fx, null); }
   fxPass(T.fx, T.trailA);
@@ -714,21 +802,59 @@ const aiCanvas = newCanvas(), aiCtx = aiCanvas.getContext('2d');
 const AI = {
   face: {
     url: MODELS + 'face_mesh/', file: 'face_mesh.js', cls: 'FaceMesh', label: 'le suivi du visage',
-    side: 320, every: 50, options: { maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 },
-    wanted: () => S.mask !== 'none', onResults: onFace
+    side: 320, zone: () => faceZone(), get every() { return S.mask === 'none' ? 90 : 50; }, options: { maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 },
+    wanted: () => S.mask !== 'none' || S.track === 'tete', onResults: onFace
   },
   body: {
     url: MODELS + 'selfie_segmentation/', file: 'selfie_segmentation.js', cls: 'SelfieSegmentation', label: 'la détection du fond',
-    side: 256, every: 66, options: { modelSelection: 0 },
-    wanted: () => S.bg !== 'none', onResults: onBody
+    side: 256, get every() { return S.bg === 'none' ? 110 : 66; }, options: { modelSelection: 0 },
+    wanted: () => S.bg !== 'none' || seeksBody(), onResults: onBody
   },
   hands: {
     url: MODELS + 'hands/', file: 'hands.js', cls: 'Hands', label: 'la détection des mains',
     options: { maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 },
-    side: 320, zone: () => handZone(), get every() { return guns.list.length ? 45 : 90; },   // 11 analyses par seconde au plus, davantage pour ne pas rater un tir
+    side: 320, zone: () => handZone(), get every() { return guns.list.length || LIVE.blast ? 45 : 90; },   // 11 analyses par seconde au plus, davantage pour ne pas rater un tir
     wanted: () => watching() && !(AI.hands.state === 'ready' && busyMoment()), onResults: onHands
   }
 };
+/* Les analyses tournent à part (ai-worker.js) : l'image n'attend jamais leur résultat.
+   Si l'iPhone ne le permet pas, on revient aux anciens modèles, dans la page. */
+let brain = null, brainless = typeof OffscreenCanvas === 'undefined';
+const asks = new Map();
+let askId = 0;
+function ask(kind, image) {
+  if (!brain) {
+    brain = new Worker('ai-worker.js');
+    brain.onmessage = ({ data }) => { const q = asks.get(data.id); if (!q) return; asks.delete(data.id); data.error ? q.ko(new Error(data.error)) : q.ok(data); };
+    brain.onerror = (e) => { for (const q of asks.values()) q.ko(new Error(e.message || 'analyse impossible')); asks.clear(); };
+  }
+  return new Promise((ok, ko) => {
+    const id = ++askId; asks.set(id, { ok, ko });
+    brain.postMessage({ id, kind, image }, image ? [image] : []);
+    if (image) setTimeout(() => { if (asks.delete(id)) ko(new Error('analyse trop longue')); }, 8000);
+  });
+}
+const aiOff = brainless ? null : new OffscreenCanvas(4, 4), aiOffCtx = aiOff && aiOff.getContext('2d');
+/* Même forme de résultat que les anciens modèles */
+function apart(kind, onResults) {
+  const pic = newCanvas(), pc = pic.getContext('2d');
+  return { apart: true, async send() {
+    const r = await ask(kind, aiOff.transferToImageBitmap());
+    perf.ai = r.ms;
+    if (kind === 'hands') return onResults({ multiHandLandmarks: r.hands });
+    if (kind === 'face') return onResults({ multiFaceLandmarks: r.face && [r.face] });
+    if (!r.mask) return;
+    if (pic.width !== r.w || pic.height !== r.h) { pic.width = r.w; pic.height = r.h; }
+    const img = pc.createImageData(r.w, r.h), px = new Uint32Array(img.data.buffer);
+    for (let i = 0; i < px.length; i++) px[i] = (r.mask[i] << 24 | 0xffffff) >>> 0;
+    pc.putImageData(img, 0, 0);
+    onResults({ segmentationMask: pic });
+  } };
+}
+function goBrainless() {
+  brainless = true; if (brain) brain.terminate(); brain = null; asks.clear();
+  for (const x of [AI.face, AI.body, AI.hands]) if (x.model && x.model.apart) { x.model = null; x.state = undefined; }
+}
 function loadScript(src) {
   return new Promise((ok, ko) => {
     const el = document.createElement('script');
@@ -740,6 +866,15 @@ function loadScript(src) {
 async function loadModel(ai) {
   ai.state = 'loading';
   toast(`Chargement de ${ai.label}…`, 0);
+  const kind = Object.keys(AI).find((k) => AI[k] === ai);
+  if (!brainless) try {
+    await ask(kind);
+    ai.model = apart(kind, ai.onResults); ai.state = 'ready'; ai.fails = 0;
+    return toast('');
+  } catch (e) {
+    console.error(e);
+    if (navigator.onLine !== false && ![AI.face, AI.body, AI.hands].some((x) => x !== ai && x.model && x.model.apart)) goBrainless();
+  }
   try {
     if (!window[ai.cls]) await loadScript(ai.url + ai.file);
     ai.model = new window[ai.cls]({ locateFile: (f) => ai.url + f });
@@ -766,20 +901,23 @@ async function runAI(now) {
     if (ai.state !== 'ready') await loadModel(ai);
     if (ai.state === 'ready') {
       const z = ai.region = ai.zone ? ai.zone() : { x: 0, y: 0, w: 1, h: 1 };
-      const k = ai.side / Math.max(W * z.w, H * z.h), w = Math.round(W * z.w * k), h = Math.round(H * z.h * k);
-      if (aiCanvas.width !== w || aiCanvas.height !== h) { aiCanvas.width = w; aiCanvas.height = h; }
+      const k = (z.wide ? ai.side * 1.75 : ai.side) / Math.max(W * z.w, H * z.h), w = Math.round(W * z.w * k), h = Math.round(H * z.h * k);
+      const pad = ai.model.apart ? aiOff : aiCanvas, pen = ai.model.apart ? aiOffCtx : aiCtx;
+      if (pad.width !== w || pad.height !== h) { pad.width = w; pad.height = h; }
       const { crop, off } = cover(video.videoWidth, video.videoHeight);
-      aiCtx.drawImage(video, (off[0] + z.x * crop[0]) * video.videoWidth, (off[1] + z.y * crop[1]) * video.videoHeight, z.w * crop[0] * video.videoWidth, z.h * crop[1] * video.videoHeight, 0, 0, w, h);
+      pen.drawImage(video, (off[0] + z.x * crop[0]) * video.videoWidth, (off[1] + z.y * crop[1]) * video.videoHeight, z.w * crop[0] * video.videoWidth, z.h * crop[1] * video.videoHeight, 0, 0, w, h);
       const t0 = performance.now();
       await ai.model.send({ image: aiCanvas });
       ai.fails = 0;
-      // Au plus une analyse toutes les 50 à 66 ms, et toujours autant de repos que de calcul.
+      // Au plus une analyse toutes les 45 à 110 ms. Dans la page, toujours autant de repos que de calcul ; à part, un tiers suffit.
       const cost = performance.now() - t0;
-      aiRest = performance.now() + Math.max(ai.every - cost, Math.min(cost, 120));
+      if (!ai.model.apart) perf.ai = cost;
+      aiRest = performance.now() + Math.max(ai.every - cost, Math.min(cost, 120) * (ai.model.apart ? .33 : 1));
     }
   } catch (e) {
     console.error(e);
-    if (++ai.fails >= 5) { ai.state = 'failed'; toast(`${ai.label[0].toUpperCase() + ai.label.slice(1)} s'est arrêté. Choisis l'effet à nouveau pour le relancer.`, 6000); }
+    if (++ai.fails >= 5 && ai.model && ai.model.apart) goBrainless();      // l'ancien modèle prend le relais
+    else if (ai.fails >= 5) { ai.state = 'failed'; toast(`${ai.label[0].toUpperCase() + ai.label.slice(1)} s'est arrêté. Choisis l'effet à nouveau pour le relancer.`, 6000); }
   } finally { aiBusy = false; }
 }
 const maskCanvas = newCanvas(), maskCtx = maskCanvas.getContext('2d');
@@ -789,21 +927,40 @@ function onBody(res) {
   // Passage par un canvas : un ImageBitmap envoyé tel quel arriverait tête en bas.
   if (maskCanvas.width !== m.width || maskCanvas.height !== m.height) { maskCanvas.width = m.width; maskCanvas.height = m.height; }
   maskCtx.clearRect(0, 0, m.width, m.height);
-  maskCtx.drawImage(m, 0, 0);
+  if (S.track !== 'non') findBody(m, performance.now());
+  const b = frameBox; maskCtx.drawImage(m, b.x * m.width, b.y * m.height, b.s * m.width, b.s * m.height, 0, 0, m.width, m.height);      // seulement ce qui est dans le cadre
   upload(T.mask, maskCanvas); maskReady = true;
 }
 /* Points du visage utiles aux masques, lissés pour éviter les tremblements */
 const POINTS = { cheekL: 234, cheekR: 454, eyeLo: 33, eyeLi: 133, eyeRi: 362, eyeRo: 263, nose: 4, noseBase: 2, top: 10, chin: 152, lipUp: 0, lipIn: 13, lipLow: 14 };
 let face = null, faceSeen = 0;
+/* De loin, le visage est trop petit dans l'image entière : on regarde alors un carré autour de la tête */
+const faceSpot = { zone: null };
+function faceZone() {
+  const now = performance.now(), full = { x: 0, y: 0, w: 1, h: 1 }, body = now - frameBox.bodyAt < 900 && frameBox.body;
+  if (S.track === 'non') return (faceSpot.zone = null) || full;
+  let x, y, side;                      // côté du carré, en hauteurs d'image
+  if (face && now - faceSeen < 400) { x = face.nose.x; y = face.nose.y; side = Math.hypot((face.chin.x - face.top.x) * W, (face.chin.y - face.top.y) * H) / H * 3.2; }
+  else if (body) { x = body.headX; y = body.top + body.tall * .15; side = body.tall * .7; }
+  else return (faceSpot.zone = null) || full;
+  if (side > .8) return (faceSpot.zone = null) || full;
+  side = Math.max(.24, side);
+  const z = faceSpot.zone;             // le carré ne bouge que si la tête s'éloigne de son milieu, pour ne pas gêner le suivi
+  if (z && Math.abs(x - z.x - z.w / 2) < z.w * .18 && Math.abs(y - z.y - z.h / 2) < z.h * .18 && side / z.h > .75 && side / z.h < 1.35) return z;
+  const w = Math.min(1, side * H / W);
+  return (faceSpot.zone = { x: clamp(x - w / 2, 0, 1 - w), y: clamp(y - side / 2, 0, 1 - side), w, h: side });
+}
+const faceInFrame = () => face && framed() ? Object.fromEntries(Object.entries(face).map(([k, p]) => [k, inFrame(p)])) : face;
 function onFace(res) {
   const lm = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
   if (!lm) return;
   const now = performance.now();
   const fresh = !face || now - faceSeen > 400;
-  const size = Math.hypot(lm[454].x - lm[234].x, lm[454].y - lm[234].y) || 0.1;
+  const z = AI.face.region, home = (p) => ({ x: z.x + p.x * z.w, y: z.y + p.y * z.h });
+  const size = Math.hypot((lm[454].x - lm[234].x) * z.w, (lm[454].y - lm[234].y) * z.h) || 0.1;
   const next = {};
   for (const k in POINTS) {
-    const p = lm[POINTS[k]], q = fresh ? p : face[k];
+    const p = home(lm[POINTS[k]]), q = fresh ? p : face[k];
     const d = Math.hypot(p.x - q.x, p.y - q.y) / size;
     const f = clamp(0.35 + d * 12, 0, 1);         // immobile : très lissé, rapide : très réactif
     next[k] = { x: q.x + (p.x - q.x) * f, y: q.y + (p.y - q.y) * f };
@@ -824,7 +981,7 @@ const MASKS = [
   { id: 'hearteyes', name: 'Yeux cœur', icon: '😍' }, { id: 'flowers', name: 'Fleurs', icon: '🌸' }
 ];
 function drawMask(c) {
-  const at = fx.replay ? fx.replayFace : face;
+  const at = fx.replay ? fx.replayFace : faceInFrame();
   if (!at || warped() || (!fx.replay && performance.now() - faceSeen > 400)) return;
   const P = {};
   for (const k in at) P[k] = { x: at[k].x * W, y: at[k].y * H };
@@ -1125,7 +1282,7 @@ function compose(c, flip) {
     }
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
-  if (!comparing) { drawEcho(c, flip); drawLyrics(c); drawGlass(c, flip !== mirrored); }
+  if (!comparing) { drawEcho(c, flip); drawBlasts(c, flip !== mirrored); drawLyrics(c); drawGlass(c, flip !== mirrored); }
   if (!comparing && fx.dark > .02) { c.fillStyle = `rgba(0,0,0,${Math.min(.9, fx.dark)})`; c.fillRect(0, 0, W, H); }
   if (!comparing && fx.bars > .01) { const h = H * .13 * fx.bars; c.fillStyle = '#000'; c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h + 1); }
   if (!comparing && fx.flash > .02) { c.fillStyle = `rgba(255,255,255,${Math.min(.85, fx.flash)})`; c.fillRect(0, 0, W, H); }
@@ -1158,12 +1315,13 @@ function renderAll() {
 
 let newFrame = false, lastRender = 0, lastTick = 0;
 const hasVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
-function onVideoFrame() { newFrame = true; video.requestVideoFrameCallback(onVideoFrame); }
+function onVideoFrame(t, info) { newFrame = true; perf.shown = (info && info.presentedFrames) || 0; video.requestVideoFrameCallback(onVideoFrame); }
 if (hasVFC) video.requestVideoFrameCallback(onVideoFrame);
 
-const perf = { n: 0, since: 0, fps: 0, calmUntil: 0 };
+const perf = { n: 0, since: 0, fps: 0, calmUntil: 0, shown: 0, from: 0, cam: 0, ticks: 0, screen: 60, ai: 0 };
 function loop(now) {
   requestAnimationFrame(loop);
+  perf.ticks++;
   if ($('review').open) hush(); else listen(now);
   if ($('review').open || !(cameraLive() || (switching && recording))) return;
   // Inutile de redessiner plus vite que la caméra (écrans 60 ou 120 Hz) : le téléphone chaufferait pour rien.
@@ -1177,24 +1335,36 @@ function loop(now) {
   runAI(now);
   watchSpeed(now);
 }
-/* Mesure la fluidité ; si la machine peine, baisse la définition (jamais en filmant) */
+/* Mesure la fluidité ; si la machine peine, baisse la définition, ou en filmant la finesse des effets */
 let quality = 0;
 const QUALITY = [720, 540];     // en direct et en vidéo ; les photos, elles, restent en 1080
 let cameraMax = Infinity;     // plus petit côté que la caméra sait fournir
 const wantedSide = () => Math.min(cameraMax, S.size === 'auto' ? QUALITY[quality] : Number(S.size));
 function watchSpeed(now) {
-  if (!perf.since || now - perf.since > 4000) { perf.since = now; perf.n = 0; }
+  const reset = () => { perf.since = now; perf.n = perf.ticks = 0; perf.from = perf.shown; };
+  if (!perf.since || now - perf.since > 4000) reset();
   perf.n++;
-  if (now - perf.since < 1500) return;
-  perf.fps = Math.round(perf.n * 1000 / (now - perf.since));
-  perf.since = now; perf.n = 0;
+  const span = now - perf.since;
+  if (span < 1500) return;
+  perf.fps = Math.round(perf.n * 1000 / span); perf.screen = perf.ticks * 1000 / span; perf.cam = Math.max(0, perf.shown - perf.from) * 1000 / span;
+  reset();
   if (!$('info').closest('.page').hidden) showInfo();
-  const loading = AI.face.state === 'loading' || AI.body.state === 'loading' || AI.hands.state === 'loading';
-  if (loading || recording || countdown) { perf.calmUntil = now + 3000; return; }
-  if (now > perf.calmUntil && S.size === 'auto' && perf.fps < 25 && quality < QUALITY.length - 1) { quality++; perf.calmUntil = now + 5000; applyFormat(); }
+  const loading = [AI.face, AI.body, AI.hands].some((ai) => ai.state === 'loading');
+  if (loading || countdown) perf.calmUntil = now + 3000;
+  // Dans le noir la caméra ralentit d'elle-même : l'appli n'y est pour rien, inutile de baisser la qualité
+  if (now < perf.calmUntil || perf.fps >= 25 || (perf.screen > 50 && perf.cam < perf.fps + 3)) return;
+  if (!recording && S.size === 'auto' && quality < QUALITY.length - 1) { quality++; applyFormat(); }
+  else if (sharp < SHARP.length - 1) { sharp++; sizeTargets(); }
+  else return;
+  perf.calmUntil = now + 4000;
+}
+/* Repart de la meilleure qualité (nouveau mode, nouvelle taille) */
+function bestQuality() {
+  if (!quality && !sharp) return;
+  quality = sharp = 0; if (stream && !recording) applyFormat();
 }
 function showInfo() {
-  $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde. Caméra : ${video.videoWidth} × ${video.videoHeight}. Son : ${micInfo()}.`;
+  $('info').textContent = `Enregistrement : ${W} × ${H} pixels, ${perf.fps} images par seconde${sharp ? `, effets à ${Math.round(SHARP[sharp] * 100)} %` : ''}. Caméra : ${video.videoWidth} × ${video.videoHeight}. Son : ${micInfo()}.${perf.ai ? ` Analyse : ${Math.round(perf.ai)} ms${brain ? ' à part' : ''}.` : ''}`;
 }
 
 function applyFormat() {
@@ -1204,7 +1374,7 @@ function applyFormat() {
   const k = x / y > 1.8 ? (side * 16 / 9) / x : side / Math.min(x, y);
   W = Math.round(x * k / 4) * 4; H = Math.round(y * k / 4) * 4;
   for (const c of [view, out]) { c.width = W; c.height = H; }
-  sizeTargets(); maskReady = false; face = null;
+  sizeTargets(); maskReady = false; face = null; frameBox.body = frameBox.goal = null;
   layout();
 }
 function layout() {
@@ -1331,12 +1501,13 @@ function takePhoto() {
   if (!gl || !stream || video.readyState < 2) return toast("La caméra n'est pas encore prête.");
   // En taille « Auto », la photo est calculée en 1080 même si l'image en direct est plus légère.
   const live = [W, H], k = S.size === 'auto' ? Math.max(1, Math.min(1080, cameraMax) / Math.min(W, H)) : 1;
-  if (k > 1) { W = Math.round(W * k / 4) * 4; H = Math.round(H * k / 4) * 4; sizeTargets(); }
+  if (k > 1) { W = Math.round(W * k / 4) * 4; H = Math.round(H * k / 4) * 4; }
+  if (k > 1 || sharp) sizeTargets(1);
   const c = newCanvas(W, H);
   prepareBase();
   drawLook();
   compose(c.getContext('2d'), savedFlip());
-  if (k > 1) { [W, H] = live; sizeTargets(); }
+  if (k > 1 || sharp) { [W, H] = live; sizeTargets(); }
   $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
   c.toBlob((blob) => {
     if (!blob) return toast("La photo n'a pas pu être créée.");
@@ -1420,8 +1591,9 @@ function endRecordingUI() {
 function lockChips() {
   const on = !!recording;
   $('flipBtn').disabled = switching; $('snapBtn').disabled = on || switching;
-  $('musicBtn').disabled = $('handsBtn').disabled = $('gunBtn').disabled = on;
+  $('musicBtn').disabled = $('bassBtn').disabled = $('blastBtn').disabled = $('handsBtn').disabled = $('gunBtn').disabled = on;
   document.querySelectorAll('[data-opt=format] .chip, [data-opt=mirror] .chip, [data-opt=mic] .chip').forEach((b) => { b.disabled = on; });
+  showModes();
   document.querySelectorAll('[data-opt=size] .chip').forEach((b) => {
     const tooBig = Number(b.dataset.v) > cameraMax;
     b.disabled = on || tooBig;
@@ -1576,8 +1748,9 @@ document.querySelectorAll('[data-opt] .chip').forEach((b) => b.addEventListener(
   if (S[key] === b.dataset.v) return;
   pick(key, b.dataset.v);
   if (key === 'format') applyFormat();
+  if (key === 'track') frameBox.goal = null;
   if (key === 'ghost' && S.ghost === 'non') echo.until = 0;
-  if (key === 'size') { quality = 0; startCamera(); }
+  if (key === 'size') { quality = sharp = 0; startCamera(); }
   if (key === 'mic') tuneMic();
 }));
 function openTab(name) {
@@ -1672,7 +1845,11 @@ function draw(key, list) {
   }
   return (bag.last = bag.items.pop());
 }
-function hit(list) { HITS[draw(list ? 'soft' : 'hits', list || Object.keys(HITS))](); }
+const ZOOM_HITS = ['punch', 'heartbeat', 'bounce'];               // ne font presque rien d'autre que zoomer
+function hit(list) {
+  const all = list || Object.keys(HITS), some = S.zoom === 'oui' ? all : all.filter((k) => !ZOOM_HITS.includes(k));
+  HITS[draw((list ? 'soft' : 'hits') + S.zoom, some)]();
+}
 /* mode : grid = copies identiques, pop = une couleur par case, ronde = des photos qui tournent */
 function multiply(ms, n = any([2, 3, 4, 5]), mode = Math.random() < .3 ? 'pop' : 'grid') { fx.tiles = n; fx.tileMode = mode; fx.tilesUntil = performance.now() + ms; }
 
@@ -1713,7 +1890,7 @@ const TRANSITIONS = {
 };
 function transition(pool) { TRANSITIONS[draw('transitions', Object.keys(TRANSITIONS))](() => nextStyle(pool)); }
 /* L'analyse des mains bloque l'image quelques millisecondes : pas pendant un edit ni juste sur un coup */
-const busyMoment = () => !guns.list.length && (performance.now() < fx.busyUntil || fx.moves.length > 0 || performance.now() - ear.lastBeat < 110);
+const busyMoment = () => !LIVE.blast && !guns.list.length && (performance.now() < fx.busyUntil || fx.moves.length > 0 || performance.now() - ear.lastBeat < 110);
 
 function stepFx(dt, now) {
   while (fx.queue.length && fx.queue[0].at <= now) fx.queue.shift().run();
@@ -1728,12 +1905,12 @@ function stepFx(dt, now) {
   fx.sway += (fx.swayAt - fx.sway) * Math.min(1, dt * 14);
   fx.drift += (fx.driftTo - fx.drift) * Math.min(1, dt * fx.driftSpeed);
   // Les zooms visent le visage quand on sait où il est, sinon un peu au-dessus du centre.
-  const f = fx.aim || (face && now - faceSeen < 400 ? face.nose : { x: .5, y: .45 }), quick = fx.aim ? 14 : 3;
+  const f = fx.aim || (face && now - faceSeen < 400 ? inFrame(face.nose) : { x: .5, y: .45 }), quick = fx.aim ? 14 : 3;
   fx.cx += (clamp(f.x, .2, .8) - fx.cx) * Math.min(1, dt * quick); fx.cy += (clamp(f.y, .2, .8) - fx.cy) * Math.min(1, dt * quick);
 }
 /* Zoom, tremblement et bascule, toujours assez zoomé pour ne jamais montrer le bord de l'image */
 function moveCamera(c) {
-  const B = fx.bass, z0 = 1 + fx.zoom + fx.drift;
+  const zooms = S.zoom === 'oui', B = zooms ? fx.bass : 0, z0 = zooms ? 1 + fx.zoom + fx.drift : 1;      // sans zoom, il ne reste que de quoi cacher les bords quand ça tremble
   if (z0 < 1.002 && !fx.shake && !fx.tilt && B < .02) return;
   let z = z0 + B * .2;
   const t = performance.now() / 1000, rot = fx.tilt + fx.sway * B * .03 + fx.shake * .012 * Math.sin(t * 71);
@@ -1861,6 +2038,7 @@ function boom(at) {
   fx.busyUntil = now + step * 4.5 + 400;
 }
 function calmDown() {
+  blasts.list = [];
   clearGlass();
   fx.queue = []; fx.moves = []; fx.replay = fx.aim = null; fx.waveAt = -9999; echo.until = fx.busyUntil = fx.freeze = fx.tilesUntil = fx.negative = fx.trailUntil = fx.barsTo = 0; fx.driftTo = 0;
   for (const k of ['zoom', 'shake', 'tilt', 'rgb', 'glitch', 'blur', 'flash', 'panX', 'panY', 'spin', 'out', 'mbX', 'mbY', 'wave', 'slice', 'trail', 'edge', 'leak', 'dark']) fx[k] = 0;
@@ -1900,7 +2078,7 @@ async function tuneMic() {
     console.error(e);
     if (run !== micRun) return;
     micNow = null;
-    if (LIVE.music) { LIVE.music = false; calmDown(); showModes(); toast("Le mode musique a besoin du micro. Autorise-le pour cette page, puis réessaie.", 6000); }
+    if (LIVE.music) { LIVE.music = LIVE.bass = false; calmDown(); showModes(); toast("Le mode musique a besoin du micro. Autorise-le pour cette page, puis réessaie.", 6000); }
   }
   applyMic(); connectAudio();
   setTimeout(() => { if (s === stream && !switching && !recording && !document.hidden) reviveCamera(); }, 700);     // si l'iPhone a coupé l'image en rouvrant le micro
@@ -1922,18 +2100,23 @@ function connectAudio() {
       b.connect(an);
       return { in: b, an, buf: new Float32Array(an.fftSize), env: 0, hist: [] };
     });
+    const deep = ear.ctx.createAnalyser(), cuts = [0, 1].map(() => { const f = ear.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 105; f.Q.value = .7; return f; });
+    deep.fftSize = 16384; cuts[0].connect(cuts[1]); cuts[1].connect(deep);      // deux filtres à la suite : ni voix ni caisse claire
+    ear.taps.push({ in: cuts[0], an: deep, buf: new Float32Array(16384), env: 0, hist: [], deep: true });
   }
   ear.taps.forEach((b) => node.connect(b.in));
   hush();
 }
 function hush() {                    // repart de zéro
   ear.at = 0; ear.odf = []; ear.gaps = []; ear.period = 0; ear.prev = ear.prev2 = 0; ear.level = ear.slow = ear.fast = -90; ear.heard = 0; ear.bass = ear.floor = 0; ear.low = -72; ear.lo = -60; ear.hi = -40; ear.pulse = 0;
-  if (ear.taps) ear.taps.forEach((b) => { b.env = 0; b.hist = []; });
+  if (ear.taps) ear.taps.forEach((b) => { b.env = 0; b.hist = []; b.top = -72; b.rest = 0; });
 }
 const dB = (x) => 20 * Math.log10(x + 1e-6);
 const WEIGHT = [1, .55, .25];
+let heardAt = 0;
 function listen(now) {
-  if (!listening()) return;
+  if (!listening() || now - heardAt < 24) return;      // 40 fois par seconde au plus, sans rien perdre du son
+  heardAt = now;
   if (ear.node && ear.ctx.state === 'running') {
     const sr = ear.ctx.sampleRate, hop = Math.round(sr / 100), ct = ear.ctx.currentTime;
     if (!ear.at) ear.at = ct;
@@ -1948,12 +2131,24 @@ function listen(now) {
   if (LIVE.music) conduct(now);
   showHud(now);
 }
+/* Un coup de basse : les graves remontent d'un coup, et sont forts par rapport à ceux du morceau et au reste du son. Une trame = 10 ms */
+function bassTrack(b, v, all) {
+  b.env = Math.max(v, b.env * .9); b.all = Math.max(all, (b.all || 0) * .9);
+  const db = Math.max(-72, dB(b.env)), h = b.hist;
+  b.top = Math.max(db, (b.top ?? -72) - .02); b.rest = (b.rest || 0) + 1;
+  const rise = h.length ? db - Math.min(...h) : 0;
+  h.push(db); if (h.length > 8) h.shift();
+  if (rise < 4.5 || db < b.top - 9 || db < -46 || db < dB(b.all) - 13 || b.rest < 14) return false;
+  b.rest = 0; h.length = 0; h.push(db); return true;
+}
 function frame(from, len, when) {
   let flux = 0, sum = 0;
   ear.taps.forEach((b, j) => {
     let e = 0;
     for (let i = from; i < from + len; i++) e += b.buf[i] * b.buf[i];
-    const v = Math.sqrt(e / len); sum += v * v;
+    const v = Math.sqrt(e / len);
+    if (b.deep) { if (bassTrack(b, v, Math.sqrt(sum)) && LIVE.bass) onBass(when); return; }
+    sum += v * v;
     b.env = Math.max(v, b.env * .86);
     if (!j) ear.bass += (v * v - ear.bass) * .012;
     const db = Math.max(-72, dB(b.env));
@@ -1999,6 +2194,7 @@ function frame(from, len, when) {
 
 /* --- Chef d'orchestre : décide quoi faire sur chaque coup --- */
 function onBeat(strength) {
+  if (LIVE.bass) return;               // le mode basses n'écoute que les basses
   const now = performance.now();
   if (now < fx.busyUntil) return;
   ear.beats++; fx.swayAt = -fx.swayAt;
@@ -2017,10 +2213,111 @@ function onBeat(strength) {
   } else if (Math.random() < (.08 + .22 * loud) * power()) hit();
 }
 /* Musique sans batterie : on change en douceur, au fil du temps */
+/* Mode basses : chaque coup change le filtre, sans transition ni attente. Pas plus de 3 changements
+   par seconde, pour les yeux : si les basses vont plus vite, l'image bouge encore dessus mais garde son filtre. */
+const bassy = { last: -9999, n: 0 };
+function onBass(when) {
+  const now = performance.now();
+  bassy.last = now;
+  if (now < fx.busyUntil) return;      // un edit lancé par un signe va jusqu'au bout
+  kick('zoom', .17 * power()); kick('shake', .3 * power()); fx.swayAt = -fx.swayAt;
+  if (now - ear.since < 340) return;
+  ear.since = now; bassy.n++; nextStyle([...STRONG, ...CALM]); maybeGhost(now);
+  if (ear.lift > 9 && now - ear.dropAt > 15000) { ear.dropAt = now; flash(.75); HITS.punch(); HITS.shake(); multiply(clamp((ear.period || 450) * 2, 600, 1100)); }      // la basse revient après un creux
+  else if (bassy.n % 8 === 0 && Math.random() < .6) multiply(clamp(ear.period || 450, 380, 650));
+  else if (Math.random() < .35 * power()) HITS[any(['rgb', 'slices', 'edges', 'wave', 'shake', 'leak'])]();
+}
 function conduct(now) {
+  if (LIVE.bass && now - bassy.last < 8000) return;
   if (now < fx.busyUntil || now - ear.heard > 600 || now - ear.lastBeat < 5000 || now - ear.since < 7000) return;
   ear.since = now; nextStyle(CALM); maybeGhost(now);
   fx.driftTo = rnd(.05, .22); fx.driftSpeed = .35;
+}
+
+/* --- Grand clap : deux mains bien écartées qui se rejoignent vite ---
+   Au contact, les mains se cachent l'une l'autre et l'analyse en perd souvent une : on prolonge alors leur élan. */
+const claps = { path: [], wide: -9999, pair: 0 };
+function watchClap(hands, now) {
+  const p = claps.path.filter((q) => now - q.t < 260), last = p[p.length - 1];
+  let at = null, speed = 0;
+  if (hands.length > 1) {
+    const mid = (lm) => ({ x: (lm[0].x + lm[5].x + lm[17].x) / 3, y: (lm[0].y + lm[5].y + lm[17].y) / 3 });
+    const size = (lm) => Math.hypot((lm[0].x - lm[9].x) * W, (lm[0].y - lm[9].y) * H, (lm[0].z - lm[9].z) * W);
+    const [a, b] = hands.map(mid), palm = Math.max(size(hands[0]), size(hands[1]));
+    if (palm < Math.min(W, H) * .03) return;
+    const q = { t: now, gap: Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) / palm, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (q.gap > 3) claps.wide = now;
+    if (last) speed = (p[0].gap - q.gap) / (now - p[0].t) * 1000;
+    if (q.gap < 1.15) at = q;
+    p.push(q); claps.path = p;
+  } else if (p.length > 1) {
+    const prev = p[p.length - 2]; speed = (prev.gap - last.gap) / (last.t - prev.t) * 1000;
+    if ((last.gap < 3 || speed > 10) && last.gap - speed * (now - last.t + 40) / 1000 < (speed > 10 ? 2 : .9)) at = last;
+  }
+  // Écartées il y a moins de 0,7 s, et rapides : joindre ou frotter les mains ne compte pas
+  if (!at || now - claps.wide > 700 || (p.length > 1 && speed < 4)) return;
+  claps.wide = -9999; claps.path = [];
+  explode(clamp(.85 + speed * .02, .9, 1.3), at);
+}
+
+/* --- Explosions : boule de feu, fumée, étincelles et débris ---
+   Tout se calcule d'après l'âge de l'explosion : l'image à l'écran et celle du fichier restent identiques. */
+const blasts = { list: [], last: -9999, art: null };
+function puffs() {                     // nuages dessinés une seule fois, dans chaque teinte du feu puis de la fumée
+  if (blasts.art) return blasts.art;
+  const shapes = [0, 1, 2].map(() => Array.from({ length: 34 }, () => { const g = rnd(0, 6.3), d = Math.sqrt(Math.random()) * 38; return [64 + Math.cos(g) * d, 64 + Math.sin(g) * d, rnd(8, 21), rnd(.2, .7)]; }));
+  const tint = (rgb) => shapes.map((shape) => {
+    const p = newCanvas(128, 128), c = p.getContext('2d');
+    for (const [x, y, r, a] of shape) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }
+    return p;
+  });
+  return (blasts.art = { fire: ['255,244,200', '255,196,70', '255,120,20', '190,45,8'].map(tint), smoke: ['34,28,26', '74,68,66'].map(tint) });
+}
+function explode(k = 1, at = null) {
+  const now = performance.now();
+  if (now - blasts.last < 1500) return;
+  blasts.last = now;
+  const x = clamp(at ? at.x : fx.cx + any([-.3, .3]), .08, .92), y = clamp(at ? at.y : .6, .15, .85);      // entre les mains qui viennent de claquer
+  const size = k * rnd(.85, 1.15) * (.8 + .2 * power());
+  const ball = Array.from({ length: 34 }, () => { const g = rnd(0, 6.3), v = Math.sqrt(Math.random()); return { x: Math.cos(g) * v * .3, y: Math.sin(g) * v * .24 - .05, r: rnd(.13, .27), life: rnd(.45, .95), rot: rnd(0, 6), spin: rnd(-1.2, 1.2), n: Math.random() * 3 | 0, wait: rnd(0, .09), hot: rnd(0, 1.3) }; });
+  const smoke = Array.from({ length: 18 }, () => { const g = rnd(0, 6.3), v = Math.sqrt(Math.random()); return { x: Math.cos(g) * v * .3, y: Math.sin(g) * v * .2, up: rnd(.1, .3), r: rnd(.16, .3), life: rnd(1.3, 2.3), rot: rnd(0, 6), spin: rnd(-.5, .5), n: Math.random() * 3 | 0, dark: Math.random() < .6 ? 0 : 1, wait: rnd(.08, .3) }; });
+  const bits = Array.from({ length: 46 }, (_, i) => { const g = rnd(-3.6, .45), v = rnd(.5, 1.7); return { vx: Math.cos(g) * v, vy: Math.sin(g) * v, life: rnd(.5, 1.25), r: rnd(.003, .008), rock: i % 5 === 0, rot: rnd(0, 6) }; });
+  blasts.list = [...blasts.list.slice(-1), { x: seenX(x), y, size, at: now, ball, smoke, bits }];
+  flash(.5); shockwave({ x, y }); kick('shake', 1.7 * power()); kick('zoom', .2 * power()); kick('rgb', .6);
+  later(140, () => kick('shake', 1.1 * power())); later(300, () => kick('shake', .6 * power()));
+}
+function drawBlasts(c, swap) {
+  if (!blasts.list.length) return;
+  const now = performance.now(), m = Math.min(W, H), art = puffs();
+  blasts.list = blasts.list.filter((b) => now - b.at < 2700);
+  c.save(); if (swap) { c.translate(W, 0); c.scale(-1, 1); }
+  for (const b of blasts.list) {
+    const t = (now - b.at) / 1000, M = m * b.size, X = b.x * W, Y = b.y * H, spread = 1 - Math.exp(-t * 7);
+    const stamp = (pic, x, y, r, rot, alpha) => { c.save(); c.globalAlpha = clamp(alpha, 0, 1); c.translate(x, y); c.rotate(rot); c.drawImage(pic, -r, -r, r * 2, r * 2); c.restore(); };
+    for (const p of b.smoke) {
+      const q = t - p.wait; if (q < 0 || q > p.life) continue; const a = q / p.life;
+      stamp(art.smoke[p.dark][p.n], X + p.x * spread * M * (1 + a * .5), Y + (p.y * spread - p.up * q) * M, p.r * M * (.6 + a * 1.1), p.rot + p.spin * q, Math.min(1, q * 7) * (1 - a) * .8);
+    }
+    c.globalCompositeOperation = 'lighter';
+    const glow = Math.exp(-t * 4) * .75;
+    if (glow > .02) { const R = M * 1.15, g = c.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, `rgba(255,190,90,${glow})`); g.addColorStop(.4, `rgba(255,110,30,${glow * .4})`); g.addColorStop(1, 'rgba(255,80,0,0)'); c.fillStyle = g; c.fillRect(X - R, Y - R, R * 2, R * 2); }
+    c.globalCompositeOperation = 'source-over';
+    for (const p of b.ball) {
+      const q = t - p.wait; if (q < 0 || q > p.life) continue; const a = q / p.life, heat = Math.min(3, a * 3.4 + p.hot * Math.min(1, q * 6)), i = heat | 0, r = p.r * M * (.35 + .85 * Math.min(1, q * 9) + a * .25), fade = Math.min(1, q * 25) * (1 - a * a);
+      const x = X + p.x * spread * M, y = Y + (p.y * spread - .16 * q) * M, rot = p.rot + p.spin * q;
+      stamp(art.fire[i][p.n], x, y, r, rot, fade); if (i < 3) stamp(art.fire[i + 1][p.n], x, y, r, rot, fade * (heat - i));
+    }
+    c.lineCap = 'round';
+    for (const p of b.bits) {
+      if (t > p.life) continue;
+      const at = (q) => [X + p.vx * M * .62 * (1 - Math.exp(-q * 2.4)), Y + (p.vy * .62 * (1 - Math.exp(-q * 2.4)) + .55 * q * q) * M], [x, y] = at(t), a = 1 - t / p.life;
+      c.globalAlpha = Math.min(1, a * 2);
+      if (p.rock) { c.save(); c.translate(x, y); c.rotate(p.rot + t * 9); c.fillStyle = '#1c1512'; const r = p.r * M * 2; c.fillRect(-r, -r * .7, r * 2, r * 1.4); c.restore(); }
+      else { const [x0, y0] = at(Math.max(0, t - .045)); c.strokeStyle = a > .6 ? '#fff3c4' : a > .3 ? '#ffb43c' : '#ff6a1a'; c.lineWidth = p.r * M * (.4 + a * .6); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke(); }
+    }
+    c.globalAlpha = 1;
+  }
+  c.restore();
 }
 
 /* --- Pistolet mimé : index tendu ailleurs que vers le haut, pouce levé.
@@ -2183,7 +2480,8 @@ const GESTURES = [
   { id: 'vee', icon: '✌️', name: 'Signe V', does: 'Toi en 4, 9, 16, 25 ou 36 fois, en couleurs ou en ronde', run() { splitShow(); } },
   { id: 'palm', icon: '✋', name: 'Main ouverte', does: 'Nouveau filtre au hasard', run() { transition([...STRONG, ...CALM]); } },
   { id: 'finger', icon: '🖕', name: 'Doigt d’honneur', does: 'La caméra fonce sur ton doigt, avec ondes de choc', run: (at) => boom(at) },
-  { id: 'gun', icon: '💥', name: 'Pistolet', does: 'Avec le Mode pistolet. Main en pistolet, puis mime le recul : un impact par tir, et au 6e la vitre éclate', run: (at) => shoot(at) },
+  { id: 'gun', icon: '💥', name: 'Pistolet', does: 'Main en pistolet, puis mime le recul : un impact par tir, et au 6e la vitre éclate', run: (at) => shoot(at) },
+  { id: 'clap', icon: '👏', name: 'Grand clap', does: 'Écarte les mains, puis claque-les : ça explose entre elles', run: () => explode() },
   { id: 'horns', icon: '🤘', name: 'Signe rock', does: 'Tremblement, couleurs décalées et bugs d’image', run() {
     const now = performance.now(); HITS.negative();
     fx.queue = [0, 200, 400, 600, 800, 1000].map((d, i) => ({ at: now + d, run: i % 2 ? HITS.glitch : HITS.shake })); fx.busyUntil = now + 1200;
@@ -2191,6 +2489,7 @@ const GESTURES = [
   { id: 'fist', icon: '✊', name: 'Poing fermé', does: 'Retour à l’image de départ', hold: 450, run: calmDown }
 ];
 const gestureById = Object.fromEntries(GESTURES.map((g) => [g.id, g]));
+const signOn = (id) => !S.signsOff.includes(id);
 function readHand(lm) {
   const w = W, h = H, d = (a, b) => Math.hypot((lm[a].x - lm[b].x) * w, (lm[a].y - lm[b].y) * h, (lm[a].z - lm[b].z) * w);
   const palm = d(0, 9);
@@ -2216,6 +2515,7 @@ function readHand(lm) {
    à tour de rôle, puis on reste sur celui où la main est apparue. */
 const zoneOf = { i: 0, miss: 0 };
 function handZone() {
+  if (zoneOf.i === 6) return { x: 0, y: 0, w: 1, h: 1, wide: true };     // l'image entière : il faut voir les deux mains
   const m = Math.min(W, H), L = Math.max(W, H), k = zoneOf.i, small = k > 2;
   const side = small ? m * .6 : m, at = [.5, 0, 1][k % 3];
   const along = (small ? clamp(at, .12, .88) : at) * (L - side), across = small ? (m - side) * .4 : 0;
@@ -2226,14 +2526,19 @@ const sign = { id: null, since: 0, n: 0, fired: null, lost: 0, last: 0, hands: 0
 function onHands(res) {
   const now = performance.now(), z = AI.hands.region;
   if (!watching()) return;
-  const all = (res.multiHandLandmarks || []).map((lm) => lm.map((p) => ({ x: z.x + p.x * z.w, y: z.y + p.y * z.h, z: p.z * z.w })));
+  const all = (res.multiHandLandmarks || []).map((lm) => lm.map((p) => inFrame({ x: z.x + p.x * z.w, y: z.y + p.y * z.h, z: p.z * z.w / frameBox.s })));
+  if (LIVE.blast) {                    // une seule main dans un carré : l'autre est peut-être à côté
+    if (all.length > 1) claps.pair = now;
+    else if (all.length && zoneOf.i !== 6 && now - claps.pair > 300) { claps.pair = now; zoneOf.i = 6; }
+  }
   if (all.length) zoneOf.miss = 0;
-  else if (++zoneOf.miss > 1 || !sign.hands || now - sign.hands > 600) { zoneOf.i = (zoneOf.i + 1) % 6; zoneOf.miss = 0; }
+  else if (++zoneOf.miss > 1 || !sign.hands || now - sign.hands > 600) { zoneOf.i = LIVE.blast && !LIVE.gun && !LIVE.hands ? (zoneOf.i === 6 ? 0 : 6) : (zoneOf.i + 1) % (LIVE.blast ? 7 : 6); zoneOf.miss = 0; }
   sign.hands = all.length ? now : sign.hands;
+  if (LIVE.blast) { watchClap(all, now); if (all.length > 1 || now - blasts.last < 700) return; }     // deux mains : c'est un clap qui se prépare
   if (LIVE.gun) watchGuns(all, now);
   if (!LIVE.hands) return;             // pistolet seul : les autres signes ne déclenchent rien
   // Juste après un pistolet, une main qui remonte ou se referme n'est pas un autre geste
-  const ids = now - guns.seen < 900 ? [] : all.map(readHand).filter(Boolean);
+  const ids = now - guns.seen < 900 ? [] : all.map(readHand).filter((id) => id && signOn(id));
   const id = ids.find((x) => x !== 'fist') || ids[0] || null;
   if (id !== sign.id) { sign.id = id; sign.since = now; sign.n = 0; }
   sign.n++;
@@ -2252,53 +2557,80 @@ function playGesture(g, at) {
 }
 
 /* --- Interface : l'étiquette et les gros emojis ne sont pas dans la vidéo --- */
-let hudShown = '';
+let hudShown = '', dotShown = '';
 function showHud(now) {
   const bits = []; let ok = true;
   if (LIVE.music) {
-    const quiet = now - ear.heard > 2500;
+    const icon = LIVE.bass ? '🔊 ' : '🎵 ', quiet = now - ear.heard > 2500;
     if (quiet) ok = false;
-    bits.push(quiet ? '🎵 Je n’entends pas de musique, monte le son' : '🎵 ' + currentStyle().name);
+    bits.push(icon + (quiet ? 'Je n’entends pas de musique, monte le son' : currentStyle().name));
   }
   if (watching()) {
-    const icon = (LIVE.hands ? '☝️' : '') + (LIVE.gun ? '💥' : '');
+    const icon = (LIVE.hands ? '☝️' : '') + (LIVE.gun ? '💥' : '') + (LIVE.blast ? '👏' : '');
     if (AI.hands.state !== 'ready') { ok = false; bits.push(icon + ' Préparation…'); }
     else bits.push(icon + (now - sign.hands < 500 ? ' Main vue' : ' Montre ta main'));
   }
   const text = bits.join('   ');
   if (text !== hudShown) { hudShown = text; $('hudText').textContent = text; }
-  $('hudDot').className = ok ? '' : 'off';
-  $('hudDot').style.transform = `scale(${1 + clamp(1 - (now - ear.lastBeat) / 180, 0, 1) * .7})`;
+  const dot = `scale(${(1 + clamp(1 - (now - ear.lastBeat) / 180, 0, 1) * .7).toFixed(1)})`;
+  if (dot + ok !== dotShown) { dotShown = dot + ok; $('hudDot').className = ok ? '' : 'off'; $('hudDot').style.transform = dot; }
 }
 function showModes() {
-  $('musicBtn').setAttribute('aria-pressed', String(LIVE.music));
+  $('musicBtn').setAttribute('aria-pressed', String(LIVE.music && !LIVE.bass));
+  $('bassBtn').setAttribute('aria-pressed', String(LIVE.music && LIVE.bass));
   $('handsBtn').setAttribute('aria-pressed', String(LIVE.hands));
   $('gunBtn').setAttribute('aria-pressed', String(LIVE.gun));
+  $('blastBtn').setAttribute('aria-pressed', String(LIVE.blast));
+  document.querySelectorAll('.signsw').forEach((b) => {
+    const mode = SIGN_MODES[b.dataset.sign];
+    b.setAttribute('aria-pressed', String(mode ? LIVE[mode] : signOn(b.dataset.sign))); b.disabled = !!mode && !!recording;
+    b.classList.toggle('idle', !mode && !LIVE.hands);
+  });
   $('hud').hidden = !listening();
 }
 function setMode(key, on) {
   if (recording) return;
-  LIVE[key] = on;
+  LIVE[key] = on; if (!LIVE.music) LIVE.bass = false;
   if (on) openEar();
   if (key !== 'music') { AI.hands.state = AI.hands.state === 'failed' ? undefined : AI.hands.state; Object.assign(sign, { id: null, fired: null, n: 0, hands: 0 }); }
   if (key === 'gun') Object.assign(guns, { list: [], seen: -9999 });
   if (key === 'music') { echo.until = 0; echo.ended = performance.now() - 6000; ear.beats = 0; ear.nextChange = 4; ear.since = performance.now(); ear.heard = performance.now(); }
-  if (!on) key === 'gun' ? clearGlass() : calmDown();
-  if (on && key !== 'music' && (S.mask !== 'none' || S.bg !== 'none')) toast('Si l’image rame, retire le masque et le fond pendant ce mode.', 5000);
-  if (on) { warm.i = Math.min(warm.i, STYLES.length); quality = 0; }
+  if (key === 'blast') { claps.path = []; claps.wide = -9999; zoneOf.i = on ? 6 : 0; }
+  if (!on) key === 'gun' ? clearGlass() : key === 'blast' ? blasts.list = [] : calmDown();
+  if (on && brainless && key !== 'music' && (S.mask !== 'none' || S.bg !== 'none')) toast('Si l’image rame, retire le masque et le fond pendant ce mode.', 5000);
+  if (on) { warm.i = Math.min(warm.i, STYLES.length); bestQuality(); }
   showModes(); tuneMic();
 }
-$('musicBtn').addEventListener('click', () => setMode('music', !LIVE.music));
+/* L'un ou l'autre : choisir un des deux modes musique éteint l'autre */
+function pickMusic(bass) {
+  if (recording) return;
+  const off = LIVE.music && LIVE.bass === bass;
+  LIVE.bass = bass; if (!off && LIVE.music) calmDown();
+  setMode('music', !off);
+}
+$('musicBtn').addEventListener('click', () => pickMusic(false));
+$('bassBtn').addEventListener('click', () => pickMusic(true));
 $('handsBtn').addEventListener('click', () => setMode('hands', !LIVE.hands));
 $('gunBtn').addEventListener('click', () => setMode('gun', !LIVE.gun));
+$('blastBtn').addEventListener('click', () => setMode('blast', !LIVE.blast));
 document.addEventListener('pointerdown', () => { if (listening()) openEar(); });
+/* Un interrupteur par signe. Pistolet et clap : le même que leur bouton de mode, plus haut. */
+const SIGN_MODES = { gun: 'gun', clap: 'blast' };
 for (const g of GESTURES) {
-  const b = document.createElement('button');
-  b.className = 'gesture';
+  const row = document.createElement('div'), b = document.createElement('button'), sw = document.createElement('button');
+  row.className = 'signrow'; b.className = 'gesture'; b.title = 'Essayer cet effet';
   b.innerHTML = `<span>${g.icon}</span><div>${g.name}<small>${g.does}</small></div>`;
   b.addEventListener('click', () => playGesture(g));
-  $('gestureList').append(b);
+  sw.className = 'signsw'; sw.dataset.sign = g.id; sw.setAttribute('aria-label', 'Activer : ' + g.name); sw.innerHTML = '<span class="switch"></span>';
+  sw.addEventListener('click', () => {
+    const mode = SIGN_MODES[g.id];
+    if (mode) return setMode(mode, !LIVE[mode]);
+    S.signsOff = signOn(g.id) ? [...S.signsOff, g.id] : S.signsOff.filter((x) => x !== g.id);
+    save(); showModes();
+  });
+  row.append(b, sw); $('gestureList').append(row);
 }
+showModes();
 
 /* =====================================================================
    PAROLES : cherchées sur LRCLIB (base libre) ou collées, calées sur la musique, dessinées dans l'image
